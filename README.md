@@ -1,4 +1,4 @@
-# was-game
+# wqs-game
 
 Indie Games Studio Repository #2 — dedicated to **AppleID-2** (isolated packaging, CI/CD, signing secrets, bundle ID namespace, privacy domain, and visual architecture).
 
