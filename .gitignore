@@ -1,0 +1,60 @@
+# macOS / OS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+out/
+.vite/
+.turbo/
+*.tsbuildinfo
+
+# Xcode / iOS / macOS
+DerivedData/
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcuserstate
+xcuserdata/
+Pods/
+.swiftpm/
+
+# Godot
+.godot/
+export_presets.cfg
+*.import.tmp
+
+# Android / Gradle
+.gradle/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Signing / Secrets / Env (NEVER commit)
+.env
+.env.*
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+secrets/
+
+# Logs / Temporary / QA artifacts
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.cache/
+tmp/
+coverage/
+playwright-report/
+test-results/
