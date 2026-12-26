@@ -1,0 +1,44 @@
+name: PocketRewind
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 32LC7XDUPD
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  PocketRewind:
+    type: application
+    platform: iOS
+    sources:
+      - path: PocketRewind
+        excludes: ["Resources", "Info.plist"]
+      - path: PocketRewind/Resources/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wqs.pocketrewind
+        INFOPLIST_FILE: PocketRewind/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  PocketRewindTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PocketRewindTests]
+    dependencies:
+      - target: PocketRewind
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wqs.pocketrewind.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  PocketRewind:
+    build:
+      targets:
+        PocketRewind: all
+    test:
+      targets:
+        - PocketRewindTests
