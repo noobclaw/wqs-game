@@ -45,8 +45,10 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
       - name: Upload to TestFlight
         run: |
-          test -s "$RUNNER_TEMP/export/PocketRewind.ipa"
-          xcrun altool --upload-app -f "$RUNNER_TEMP/export/PocketRewind.ipa" -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+          ls -lh "$RUNNER_TEMP/export"
+          IPA=$(find "$RUNNER_TEMP/export" -maxdepth 2 -name '*.ipa' | head -n 1)
+          test -s "$IPA"
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
       - name: Remove signing material
         if: always()
         run: |
