@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {contracts,devices} from '../engine/contracts.js'
 import {defaults} from '../engine/storage.js'
-import {act,start} from '../engine/repairEngine.js'
+import {act,start,pending} from '../engine/repairEngine.js'
 import {render,preload,targets} from '../deviceRenderer.js'
 import {certificate} from '../engine/shareCard.js'
 import {messages} from '../engine/i18n.js'
@@ -11,19 +11,43 @@ import {messages} from '../engine/i18n.js'
 // Pixel checks and hit testing are separate Chromium gates.
 function recorder(){
   const images=[],labels=[]
-  let depth=0
+  const stack=[],bounds=new Map(),highlights=[]
+  let matrix=[1,0,0,1,0,0]
+  function point(x,y){
+    const [a,b,c,d,e,f]=matrix
+    return [a*x+c*y+e,b*x+d*y+f]
+  }
   const ctx={
-    save(){depth++},restore(){depth--;assert.ok(depth>=0)},
-    drawImage(image,...args){assert.ok(image?.src);images.push(image.src);numbers(...args)},
+    save(){stack.push(matrix)},restore(){assert.ok(stack.length);matrix=stack.pop()},
+    translate(x,y){numbers(x,y);matrix=[...matrix.slice(0,4),...point(x,y)]},
+    scale(x,y){
+      numbers(x,y)
+      const [a,b,c,d,e,f]=matrix
+      matrix=[a*x,b*x,c*y,d*y,e,f]
+    },
+    rotate(angle){
+      numbers(angle)
+      const [a,b,c,d,e,f]=matrix,cos=Math.cos(angle),sin=Math.sin(angle)
+      matrix=[a*cos+c*sin,b*cos+d*sin,c*cos-a*sin,d*cos-b*sin,e,f]
+    },
+    drawImage(image,x,y,w,h){
+      assert.ok(image?.src);images.push(image.src);numbers(x,y,w,h)
+      bounds.set(image.src,[point(x+w/2,y+h/2),point(x,y),point(x+w,y+h)])
+    },
     fillText(text,...args){assert.equal(typeof text,'string');labels.push(text);numbers(...args)},
+    beginPath(){this.arcCenter=null},
+    arc(x,y,r,start,end,ccw=false){
+      numbers(x,y,r,start,end);assert.equal(typeof ccw,'boolean');assert.ok(r>=0)
+      this.arcCenter=point(x,y)
+    },
+    stroke(){if(this.strokeStyle==='#ff6946')highlights.push(this.arcCenter)},
     createLinearGradient:gradient,createRadialGradient:gradient
   }
   function numbers(...v){for(const n of v)assert.equal(Number.isFinite(n),true)}
   function gradient(...args){numbers(...args);return {addColorStop(){}}}
-  for(const key of ['clearRect','translate','scale','rotate','moveTo','lineTo','arc','ellipse','arcTo',
-    'fill','stroke','beginPath','fillRect','strokeRect'])ctx[key]=numbers
-  ctx.arc=(x,y,r,start,end,ccw=false)=>{numbers(x,y,r,start,end);assert.equal(typeof ccw,'boolean');assert.ok(r>=0)}
-  return {ctx,images,labels,balanced:()=>assert.equal(depth,0)}
+  for(const key of ['clearRect','moveTo','lineTo','ellipse','arcTo',
+    'fill','fillRect','strokeRect'])ctx[key]=numbers
+  return {ctx,images,labels,bounds,highlights,balanced:()=>assert.equal(stack.length,0)}
 }
 test('service layers, dish contents, tools and all six certificate animations',async()=>{
   globalThis.Image=class {decode(){return Promise.resolve()}}
@@ -35,6 +59,16 @@ test('service layers, dish contents, tools and all six certificate animations',a
       const r=recorder()
       render(r.ctx,j,t,fx,'inspect','',false)
       r.balanced()
+      if(j.coverRemoved){
+        const board='assets/'+(c.device==='cassette'?'open':c.device+'-inside')+'.png'
+        const [center,topLeft,bottomRight]=r.bounds.get(board)
+        assert.deepEqual(center,[195,282],c.device+' interior center')
+        assert.deepEqual(topLeft,[195-400*.44,282-370*.44])
+        assert.deepEqual(bottomRight,[195+400*.44,282+370*.44])
+        const parts=targets(j).filter(([kind])=>kind==='part')
+        const centers=pending(j).map(f=>parts.find(([,id])=>id===f.id).slice(2))
+        assert.deepEqual(r.highlights,centers,c.device+' fault rings and hit targets')
+      }
       return r.images
     }
     const hit=(type,target,tool)=>{

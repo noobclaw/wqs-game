@@ -246,6 +246,7 @@ export function render(c,j,t,fx,tool,focus,reduced){
   c.save();c.translate(195,282);c.scale(.44,.44)
   if(slide>0){
     c.shadowColor='#040806a0';c.shadowOffsetY=9;c.shadowBlur=14
+    c.translate(-400,-370)
     interior(c,j)
   }
   c.restore()
