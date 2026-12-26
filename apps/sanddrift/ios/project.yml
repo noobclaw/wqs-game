@@ -1,0 +1,44 @@
+name: SandDrift
+options:
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    DEVELOPMENT_TEAM: 32LC7XDUPD
+    MARKETING_VERSION: '1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    TARGETED_DEVICE_FAMILY: '1,2'
+targets:
+  SandDrift:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Core
+      - Resources/Assets.xcassets
+      - path: Resources/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wqs.sanddrift
+        INFOPLIST_FILE: Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  SandDriftTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, LocalTests]
+    dependencies:
+      - target: SandDrift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wqs.sanddrift.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  SandDrift:
+    build:
+      targets:
+        SandDrift: all
+    test:
+      targets: [SandDriftTests]
