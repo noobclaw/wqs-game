@@ -1,6 +1,6 @@
 import {names} from './i18n.js'
 export const PRODUCT='com.wqs.sanddrift.full_unlock'
-export const PRIVACY='https://upgeo.ai/privacy/'
+export const PRIVACY='https://bigpump.cc/privacy/'
 const key='sanddrift.v1',day=86400000
 export function load(store,now=Date.now()){
  const d={schemaVersion:1,installed:now,completedRuns:0,lastReview:null,bestScore:0,unlockedLevels:1,

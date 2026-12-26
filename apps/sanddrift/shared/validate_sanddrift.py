@@ -81,7 +81,7 @@ def check_native():
     for f in (WEB/'engine/storage.js',ROOT/'ios/Core/Rules.swift',MAIN/'java/com/wqs/sanddrift/Store.kt'):
         require('com.wqs.sanddrift.full_unlock' in f.read_text(),f)
     for f in (WEB/'engine/storage.js',ROOT/'ios/Core/Rules.swift',MAIN/'java/com/wqs/sanddrift/MainActivity.kt'):
-        require('https://upgeo.ai/privacy/' in f.read_text(),f)
+        require('https://bigpump.cc/privacy/' in f.read_text(),f)
     if ICON.exists():
         require(ICON.read_bytes()==APPICON.read_bytes(), 'App Icon A differs')
     for f,n in [(APPICON,1024)]+[(MAIN/'res'/('mipmap-'+d)/'ic_launcher.png',size) for d,size in SIZES.items()]:

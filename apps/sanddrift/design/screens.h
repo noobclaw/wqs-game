@@ -198,7 +198,7 @@ void settings(UI&a){
  D y=642+116*i;
  a.line({{112,y-58},{1058,y-58}},edge,2);
  a.label(rows[i],112,y,42,paper,1,-1);
- if(i==0)a.label("https://upgeo.ai/privacy/",980,y,36,warm,1,1);
+ if(i==0)a.label("https://bigpump.cc/privacy/",980,y,36,warm,1,1);
  if(i==3){stone(a,579,y,27,clay);a.label("Coastal Travertine",980,y,37,mist,1,1);}
  if(i==1||i==2)toggle(a,997,y,true);else arrow(a,1035,y);}
  a.gradient(0,1342,1170,1300,84,rgb(0x30454d),ink);

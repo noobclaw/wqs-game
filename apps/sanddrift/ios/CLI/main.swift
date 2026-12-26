@@ -11,7 +11,7 @@ precondition(!gate(33, 6, 29) && gate(33, 6, 30))
 precondition(Rules.entitled("com.wqs.sanddrift.full_unlock", verified: true, revoked: false))
 precondition(!Rules.entitled(Rules.product, verified: false, revoked: false))
 precondition(!Rules.entitled(Rules.product, verified: true, revoked: true))
-precondition(Rules.privacy.absoluteString == "https://upgeo.ai/privacy/")
+precondition(Rules.privacy.absoluteString == "https://bigpump.cc/privacy/")
 let root = URL(fileURLWithPath: "Resources/www", isDirectory: true)
 precondition(Rules.asset(URL(string: "sanddrift://app/../Info.plist")!, root: root) == nil)
 let url = Rules.asset(URL(string: "sanddrift://app/index.html")!, root: root)!

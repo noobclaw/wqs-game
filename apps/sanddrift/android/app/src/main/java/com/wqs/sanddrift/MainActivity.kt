@@ -59,7 +59,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (web.url != START) return@runOnUiThread
                 when (action) {
-                    "privacy" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://upgeo.ai/privacy/")))
+                    "privacy" -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://bigpump.cc/privacy/")))
                     "light" -> web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     "medium" -> web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     "price", "purchase", "restore", "status" -> store.request(action)

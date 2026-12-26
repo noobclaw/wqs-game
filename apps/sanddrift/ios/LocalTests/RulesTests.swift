@@ -20,7 +20,7 @@ struct RulesTests {
     }
     @Test func isolation() throws {
         let root = URL(fileURLWithPath: "/www")
-        #expect(Rules.privacy.absoluteString == "https://upgeo.ai/privacy/")
+        #expect(Rules.privacy.absoluteString == "https://bigpump.cc/privacy/")
         #expect(Rules.asset(URL(string: "sanddrift://other/index.html")!, root: root) == nil)
         #expect(Rules.asset(URL(string: "sanddrift://app/../Info.plist")!, root: root) == nil)
         #expect(Rules.asset(URL(string: "sanddrift://app/engine/audio.js")!, root: root)?.path == "/www/engine/audio.js")

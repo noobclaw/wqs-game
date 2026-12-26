@@ -2,7 +2,7 @@ import Foundation
 
 enum Rules {
     static let product = "com.wqs.sanddrift.full_unlock"
-    static let privacy = URL(string: "https://upgeo.ai/privacy/")!
+    static let privacy = URL(string: "https://bigpump.cc/privacy/")!
     static func entitled(_ id: String, verified: Bool, revoked: Bool) -> Bool {
         id == product && verified && !revoked
     }
