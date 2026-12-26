@@ -131,7 +131,7 @@ void settings(){
   fill(93,y-53,981,2,0,0x41554a);
   sf(glyphs[i],125,y,48,ochre);
   label(rows[i],190,y,40,demi,cream,-1,460);
-  if(!i)label(@"https://upgeo.ai/privacy/",1009,y,34,demi,0xb7d9c6,1,512);
+  if(!i)label(@"https://bigpump.cc/privacy/",1009,y,34,demi,0xb7d9c6,1,512);
   if(i==1||i==2)toggle(1012,y);
   else sf(i==0?@"arrow.up.right":@"chevron.right",1052,y,36,muted);
   if(i==3){

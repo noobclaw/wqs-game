@@ -5,7 +5,7 @@ import AVFoundation
 
 enum Workshop {
     static let product = "com.wqs.pocketrewind.full_unlock"
-    static let privacy = URL(string: "https://upgeo.ai/privacy/")!
+    static let privacy = URL(string: "https://bigpump.cc/privacy/")!
     static let home = URL(string: "pocketrewind://app/index.html")!
     static let audio = AVAudioSession.Category.ambient
     static func grants(_ id: String, verified: Bool, revoked: Bool) -> Bool {

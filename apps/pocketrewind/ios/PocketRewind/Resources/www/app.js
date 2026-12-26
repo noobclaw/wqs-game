@@ -6,7 +6,7 @@ import {resume,sound} from './engine/audio.js'
 import {certificate} from './engine/shareCard.js'
 import {preload,targets,render,nearestPart} from './deviceRenderer.js'
 
-const app=document.querySelector('main'), privacy='https://upgeo.ai/privacy/'
+const app=document.querySelector('main'), privacy='https://bigpump.cc/privacy/'
 let db
 try{db=localStorage}catch{}
 const p=load(db), persist=()=>save(db,p)

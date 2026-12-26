@@ -13,7 +13,7 @@ final class WorkshopTests: XCTestCase {
     func testPolicyAndAudio() {
         XCTAssertEqual(Workshop.audio, .ambient)
         XCTAssertEqual(AVAudioSession.sharedInstance().category, .ambient)
-        XCTAssertEqual(Workshop.privacy.absoluteString, "https://upgeo.ai/privacy/")
+        XCTAssertEqual(Workshop.privacy.absoluteString, "https://bigpump.cc/privacy/")
         XCTAssertEqual(Bundle.main.bundleIdentifier, "com.wqs.pocketrewind")
     }
     func testReviewPromptGate() {

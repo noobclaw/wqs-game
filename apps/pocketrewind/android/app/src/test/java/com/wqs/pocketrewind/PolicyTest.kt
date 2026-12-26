@@ -25,7 +25,7 @@ class PolicyTest {
             Regex("""<uses-permission android:name="([^"]+)"""").findAll(xml).map { it.groupValues[1] }.toList())
         assertTrue(xml.contains("android:usesCleartextTraffic=\"false\""))
         assertTrue(xml.contains("android:allowBackup=\"false\""))
-        assertEquals("https://upgeo.ai/privacy/", Policy.PRIVACY)
+        assertEquals("https://bigpump.cc/privacy/", Policy.PRIVACY)
     }
     @Test fun review() {
         val day = 86_400_000L

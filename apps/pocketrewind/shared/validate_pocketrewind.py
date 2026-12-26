@@ -113,7 +113,7 @@ def validate():
     permissions = [e.attrib['{http://schemas.android.com/apk/res/android}name'] for e in manifest.iter() if e.tag.startswith('uses-permission')]
     require(permissions == ['com.android.vending.BILLING'], f'Permissions {permissions}')
     for path in [IOS/'Workshop.swift', ANDROID/'java/com/wqs/pocketrewind/Policy.kt']:
-        require(app+'.full_unlock' in path.read_text() and 'https://upgeo.ai/privacy/' in path.read_text(), f'Bridge constants {path}')
+        require(app+'.full_unlock' in path.read_text() and 'https://bigpump.cc/privacy/' in path.read_text(), f'Bridge constants {path}')
     forbidden = ['lau'+'ra','noob'+'claw','256'+'btc.com','5d7q'+'94wc2a','so'+'ny','walk'+'man',
                  'ko'+'dak','nin'+'tendo','ca'+'sio','ad'+'mob','google'+'mobileads','firebase'+'analytics',
                  'appsf'+'lyer','com.google.android.gms.'+'ads','apptrack'+'ingtransparency','face'+'booksdk']

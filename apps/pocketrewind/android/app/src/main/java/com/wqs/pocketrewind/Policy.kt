@@ -2,7 +2,7 @@ package com.wqs.pocketrewind
 
 object Policy {
     const val PRODUCT = "com.wqs.pocketrewind.full_unlock"
-    const val PRIVACY = "https://upgeo.ai/privacy/"
+    const val PRIVACY = "https://bigpump.cc/privacy/"
     const val HOME = "https://appassets.androidplatform.net/assets/www/index.html"
 
     enum class State { INVALID, PENDING, ACKNOWLEDGE, OWNED }
