@@ -151,8 +151,11 @@ function pieceHTML(piece,unit){
  if(!piece)return ''
  return `<div class="piece" style="--c:${p[+piece[1]+2]};--u:${unit}px">${shapes[piece[0]].map(([x,y])=>`<i class="block" style="grid-area:${y+1}/${x+1}"></i>`).join('')}</div>`
 }
+function trayUnit(piece){
+ return Math.min(innerWidth*.061,innerHeight*.047,piece&&width(piece)===32?18:25)
+}
 function tray(){
- $('#tray').innerHTML=g.tray.map((piece,i)=>button('slot-'+i,pieceHTML(piece,Math.min(25,innerWidth*.061,innerHeight*.047, piece&&width(piece)===32?18:25)),'slot'+(i===selected?' chosen':''))).join('')
+ $('#tray').innerHTML=g.tray.map((piece,i)=>button('slot-'+i,pieceHTML(piece,trayUnit(piece)),'slot'+(i===selected?' chosen':''))).join('')
 }
 function hud(){
  const metric=(label,value)=>`<div class="metric"><span class="label">${label}</span><b>${value}</b></div>`
@@ -332,5 +335,10 @@ window.sandActive=active=>{
  else if(s.sound&&played)audio(true)
 }
 document.addEventListener('visibilitychange',()=>window.sandActive(!document.hidden))
-window.addEventListener('resize',()=>{if(screen==='game')tray()})
+window.addEventListener('resize',()=>{
+ if(screen!=='game')return
+ g.tray.forEach((piece,i)=>{
+  if(piece)$('#slot-'+i+' .piece').style.setProperty('--u',trayUnit(piece)+'px')
+ })
+})
 apply();home();native('status');requestAnimationFrame(frame)

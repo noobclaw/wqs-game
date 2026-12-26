@@ -154,8 +154,10 @@ try{
  await click('again');await wait({moves:0,score:0})
  for(const [width,height] of [[1280,720],[1024,600],[844,390]]){
   await page.setViewportSize({width,height})
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
   for(const sel of ['#board','#tray','#slot-2','#undo']){
    const b=await page.locator(sel).boundingBox()
+   assert.ok(b!==null,JSON.stringify({sel,width,height,b}))
    assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1,JSON.stringify({sel,width,height,b}))
   }
  }
