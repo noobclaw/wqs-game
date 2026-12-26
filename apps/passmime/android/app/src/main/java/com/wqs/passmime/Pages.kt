@@ -101,7 +101,7 @@ import androidx.activity.result.contract.ActivityResultContracts
         TileBox {
             Language()
             HorizontalDivider()
-            val url = "https://upgeo.ai/privacy/"
+            val url = "https://bigpump.cc/privacy/"
             Line(l("privacy")+"\n"+url,Icons.Default.FrontHand,Green,{open(url)})
         }
         TileBox {

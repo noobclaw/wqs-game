@@ -106,12 +106,12 @@ extension Hub {
         VStack {
           menu("language", $lang)
           Divider()
-          Link(destination: URL(string: "https://upgeo.ai/privacy/")!) {
+          Link(destination: URL(string: "https://bigpump.cc/privacy/")!) {
             HStack {
               Image(systemName: "hand.raised.fill").foregroundStyle(Color.emerald)
               VStack(alignment: .leading) {
                 Text(l("privacy"))
-                Text(verbatim: "https://upgeo.ai/privacy/").font(.footnote)
+                Text(verbatim: "https://bigpump.cc/privacy/").font(.footnote)
               }
               Spacer()
               Image(systemName: "arrow.up.right")

@@ -825,7 +825,7 @@ void settings(){
   dotAt(48,y,16,c,.1);glyph(symbols[i],48,y,15,c);
   label(titles[i],76,y-(i==1?10:0),i==5?15.5:16,strong,textColor,0);
   if(i==0)label(@"English",327,y,15,medium,muted,1);
-  if(i==1)label(@"https://upgeo.ai/privacy/",76,y+12,14,normalWeight,0x465777,0,0,false);
+  if(i==1)label(@"https://bigpump.cc/privacy/",76,y+12,14,normalWeight,0x465777,0,0,false);
   if(i==2||i==3)switchControl(330,y,true);
   else if(i==4)label(@"Medium",347,y,15,medium,muted,1);
   else glyph(i==1?@"arrow.up.right":@"chevron.right",348,y,12,0x8f8c89);
