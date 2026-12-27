@@ -45,7 +45,6 @@
     <string name="pm_once">Paga una volta.</string>
     <string name="pm_forever">Gioca per sempre.</string>
     <string name="pm_ads">Zero pubblicità.</string>
-    <string name="pm_eight">8 mazzi / oltre 960 parole</string>
     <string name="pm_unlimited">Mazzi personalizzati illimitati</string>
     <string name="pm_dual">Modalità bilingue 11 × 11</string>
     <string name="pm_teams">Punteggi a squadre</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">In attesa di approvazione</string>
     <string name="pm_owned">Sbloccato</string>
     <string name="pm_simple">Solo indizi brevi</string>
+    <string name="pm_history">Storia e monumenti</string>
+    <string name="pm_professions">Professioni</string>
+    <string name="pm_inventions">Invenzioni</string>
+    <string name="pm_nature">Natura e meteo</string>
+    <string name="pm_festivals">Feste del mondo</string>
+    <string name="pm_kitchen">In cucina</string>
+    <string name="pm_school">Vita scolastica</string>
+    <string name="pm_fantasy">Miti e fantasia</string>
+    <string name="pm_catalog">16 mazzi / 1.920 parole</string>
+    <string name="pm_lightning">Lampo</string>
+    <string name="pm_classic">Classica</string>
+    <string name="pm_extra">Tempo extra</string>
+    <string name="pm_kids">Bimbi senza timer</string>
+    <string name="pm_end_round">Fine turno</string>
+    <string name="pm_taboo">Parole vietate</string>
+    <string name="pm_forbidden">Vietato</string>
+    <string name="pm_taboo_help">Dai indizi senza dire nessuna delle due parole in rosso.</string>
+    <string name="pm_party_music">Musica da festa</string>
+    <string name="pm_reduce_motion">Riduci movimento</string>
 </resources>

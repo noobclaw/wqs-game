@@ -14,6 +14,11 @@ struct Hub: View {
   @Environment(\.scenePhase) var scene
   @Environment(\.requestReview) var requestReview
   @AppStorage("language") var lang = Bundle.main.preferredLocalizations.first ?? "en"
+  @Environment(\.accessibilityReduceMotion) var systemReduce
+  @AppStorage("reduceMotion") var reduceMotion = false
+  @AppStorage("partyMusic") var partyMusic = false
+  @AppStorage("taboo") var taboo = false
+  var animate: Bool { !systemReduce && !reduceMotion }
   @AppStorage("sound") var sound = true
   @AppStorage("haptics") var haptics = true
   @AppStorage("duration") var duration = 60
@@ -48,6 +53,7 @@ struct Hub: View {
   @State var score = Score()
   @State var preview = Score()
   @State var previous = Route.home
+  @State var outgoing: Card?
   @State var flash: Outcome?
   @State var flashID = 0
   @State var sharing = false
@@ -97,10 +103,12 @@ struct Hub: View {
       if phase != .active {
         engine.pause()
         fx.stop()
+        fx.silence()
       } else {
         monitor()
       }
     }
+    .onChange(of: partyMusic) { _, _ in monitor() }
     .onChange(of: route) { old, next in
       if old == .game || next == .game { rotate(next == .game) }
       monitor()
@@ -112,8 +120,9 @@ struct Hub: View {
     }
     .task(id: flashID) {
       do {
-        try await Task.sleep(for: .milliseconds(210))
+        try await Task.sleep(for: .milliseconds(670))
         flash = nil
+        outgoing = nil
       } catch {}
     }
     .sheet(isPresented: $sharing) { if let picture { ShareSheet(image: picture) } }
@@ -158,7 +167,7 @@ struct Hub: View {
       VStack(spacing: 0) {
         Badge(d.id, i == 5 || i == 7 ? 89 : 82).frame(height: 83)
         Text(l(d.id)).font(rounded(18)).lineLimit(1).minimumScaleFactor(0.55)
-        Text(tr(d.id, sub)).font(rounded(12, .medium)).foregroundStyle(.secondary)
+        Text(tr(d.id, sub)).lineLimit(1).minimumScaleFactor(0.55).font(rounded(12, .medium)).foregroundStyle(.secondary)
       }.frame(maxWidth: .infinity, minHeight: 132)
         .background(
           RadialGradient(
@@ -207,7 +216,7 @@ struct Hub: View {
         LazyVGrid(
           columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10
         ) {
-          ForEach(0..<8, id: \.self) { i in tile(i) }
+          ForEach(Self.decks.indices, id: \.self) { i in tile(i) }
         }
         if let record = try? JSONDecoder().decode(Score.self, from: best) {
           Button {
@@ -219,6 +228,7 @@ struct Hub: View {
           }.padding()
         }
       }
+      roundPicker
       cta(l("quick")) {
         selected = 0
         custom = nil
@@ -244,20 +254,41 @@ struct Hub: View {
       }.frame(minHeight: 48).contentShape(Rectangle())
     }.accessibilityIdentifier(key)
   }
+  var roundPicker: some View {
+    HStack(spacing: 4) {
+      ForEach(roundDurations, id: \.self) { seconds in
+        Button {
+          duration = seconds
+        } label: {
+          Text(seconds == 0 ? "∞" : String(seconds))
+            .font(rounded(seconds == 0 ? 23 : 17))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(duration == seconds ? Color(uiColor: .systemBackground) : .clear,
+                        in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(duration == seconds ? accent : .primary)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Score(duration: seconds).mode(lang))
+        .accessibilityIdentifier("duration-\(seconds)")
+        .accessibilityAddTraits(duration == seconds ? .isSelected : [])
+      }
+    }.padding(3).background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
+  }
   var options: some View {
     VStack {
       heading(custom?.name ?? l(deck.id))
       ScrollView {
         Badge(art, 128)
-        Picker(l("seconds"), selection: $duration) {
-          ForEach([30, 60, 90], id: \.self) { Text("\($0) " + l("seconds")).tag($0) }
-        }.pickerStyle(.segmented)
+        roundPicker
+        Text(Score(duration: duration).mode(lang)).foregroundStyle(accent)
         Picker(l("tilt"), selection: $tilt) {
           Text(l("hybrid")).tag(true)
           Text(l("tap")).tag(false)
         }.pickerStyle(.segmented)
         VStack(spacing: 14) {
           if custom == nil {
+            Toggle(l("taboo"), isOn: $taboo).accessibilityIdentifier("taboo")
+            if taboo { Text(l("taboo_help")).font(rounded(14, .medium)) }
             if pro { menu("second", $second, true) } else { locked("second") }
             Toggle(l("family"), isOn: $family)
             if family { Toggle(l("simple"), isOn: $simple) }
@@ -276,7 +307,7 @@ struct Hub: View {
           if teamCount == 0 { TextField(l("player"), text: $player).textFieldStyle(.roundedBorder) }
         }.padding().surface().padding(.top)
       }
-      cta(l("play")) { start() }
+      cta(l("play")) { start() }.accessibilityIdentifier("play")
     }.padding(.horizontal, 18).padding(.bottom)
   }
   func locked(_ key: String) -> some View {

@@ -110,7 +110,8 @@ private func active(_ words: [String], seconds: Int = 60) -> GameEngine {
 }
 @Test func accessAndRestore() {
   let ids = [
-    "animals", "food", "sports", "movies", "music", "travel", "feelings", "space", "custom",
+    "animals", "food", "sports", "movies", "music", "travel", "feelings", "space",
+    "history", "professions", "inventions", "nature", "festivals", "kitchen", "school", "fantasy", "custom",
     "teams", "dual",
   ]
   var access = Access()
@@ -168,16 +169,105 @@ private func active(_ words: [String], seconds: Int = 60) -> GameEngine {
     let file = try #require(Bundle.main.url(forResource: "decks", withExtension: "json"))
   #endif
   let catalog = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: file))
-  #expect(catalog.decks.count == 8)
+  #expect(catalog.decks.count == 16)
   #expect(catalog.decks.filter(\.free).map(\.id) == ["animals", "food", "sports"])
   #expect(languages.count == 11)
   for d in catalog.decks {
+    #expect(Access().allows(d.id) == d.free)
+    #expect(Access(unlocked: true).allows(d.id))
     for lang in languages {
       #expect(Set(d.words.compactMap { $0[lang] }).count == 120)
+      let challenge = d.cards(lang, "", simple: false, taboo: true)
+      #expect(challenge.count == 120)
+      #expect(challenge.allSatisfy { $0.taboo.count == 2 && !$0.taboo.contains($0.word) })
       for second in languages {
         #expect(d.cards(lang, second, simple: false).filter { $0.subtitle.isEmpty }.count == 0)
       }
     }
   }
+  let first = catalog.decks.first?.cards("en", "ar", simple: false, taboo: true).first
+  #expect(first == Card("Elephant", "فيل", taboo: ["Trunk", "Ivory"]))
   #expect(catalog.decks.first?.cards("en", "ar", simple: false).first == Card("Elephant", "فيل"))
+}
+
+@Test func freePlayStartsImmediately() {
+  var game = GameEngine([Card("A")], duration: 0, seed: 1)
+  game.start()
+  #expect(game.phase == .active)
+  for _ in 0..<600 { game.tick() }
+  #expect(game.phase == .active)
+  #expect(game.remaining == 0)
+}
+
+@Test func modes() {
+  #expect(roundDurations == [30, 60, 90, 0])
+  #expect(roundDurations.map(modeKey) == ["lightning", "classic", "extra", "kids"])
+}
+private func checkDuration(_ seconds: Int) {
+  var game = active(["A"], seconds: seconds)
+  game.endFreePlay()
+  #expect(game.remaining == seconds)
+  for _ in 1..<seconds { game.tick() }
+  #expect(game.phase == .active)
+  #expect(game.remaining == 1)
+  game.tick()
+  game.answer(.correct)
+  #expect(game.phase == .summary)
+  #expect(game.correctCount == 0)
+}
+@Test func lightning() { checkDuration(30) }
+@Test func classic() { checkDuration(60) }
+@Test func extra() { checkDuration(90) }
+@Test func finalBeats() {
+  var game = active(["A"], seconds: 11)
+  #expect(!game.lastTen)
+  game.tick()
+  #expect(game.lastTen)
+  game.pause()
+  #expect(!game.lastTen)
+  game.resume()
+  for _ in 0..<10 {
+    #expect(game.lastTen)
+    game.tick()
+  }
+  #expect(!game.lastTen)
+  #expect(!active(["A"], seconds: 0).lastTen)
+}
+@Test func endFreePlay() {
+  var game = active(["A"], seconds: 0)
+  game.answer(.correct)
+  game.endFreePlay()
+  game.endFreePlay()
+  game.answer(.passed)
+  #expect(game.phase == .summary)
+  #expect(game.correctCount == 1 && game.passCount == 0)
+}
+@Test func pausedFreePlay() {
+  var game = active(["A"], seconds: 0)
+  game.pause()
+  game.answer(.correct)
+  game.endFreePlay()
+  game.resume()
+  #expect(game.phase == .summary)
+  #expect(game.results.isEmpty)
+  #expect(active(["A"], seconds: -1).phase == .idle)
+}
+@Test func forbiddenWords() throws {
+  let raw = #"{"id":"animals","free":true,"words":[{"en":"Elephant","ar":"فيل","taboo":{"en":["Trunk","Ivory"],"ar":["خرطوم","عاج"]}}]}"#
+  let d = try JSONDecoder().decode(Deck.self, from: Data(raw.utf8))
+  #expect(d.cards("en", "ar", simple: false, taboo: false) == [Card("Elephant", "فيل")])
+  #expect(d.cards("ar", "en", simple: true, taboo: true) == [Card("فيل", "Elephant", taboo: ["خرطوم", "عاج"])])
+}
+@Test func legacyClues() throws {
+  let raw = #"{"id":"food","free":true,"words":[{"en":"Pie"},{"en":"Pie · Slice"}]}"#
+  let d = try JSONDecoder().decode(Deck.self, from: Data(raw.utf8))
+  #expect(d.cards("en", "", simple: true, taboo: true) == [Card("Pie")])
+}
+@Test func celebrationBoundary() {
+  var game = active(["A"])
+  for _ in 0..<7 { game.answer(.correct) }
+  game.answer(.passed)
+  #expect(!game.highScore)
+  game.answer(.correct)
+  #expect(game.highScore)
 }

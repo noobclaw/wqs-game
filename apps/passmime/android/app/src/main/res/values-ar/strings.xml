@@ -23,7 +23,7 @@
     <string name="pm_replay">إعادة الشرح التفاعلي</string>
     <string name="pm_rate">تقييم التطبيق</string>
     <string name="pm_restore">استعادة المشتريات</string>
-    <string name="pm_seconds">ثوانٍ</string>
+    <string name="pm_seconds">ثانية</string>
     <string name="pm_tap">اللمس فقط</string>
     <string name="pm_hybrid">الإمالة واللمس</string>
     <string name="pm_second">اللغة الثانية</string>
@@ -45,7 +45,6 @@
     <string name="pm_once">ادفع مرة واحدة.</string>
     <string name="pm_forever">العب للأبد.</string>
     <string name="pm_ads">بلا إعلانات.</string>
-    <string name="pm_eight">٨ مجموعات وأكثر من ٩٦٠ كلمة</string>
     <string name="pm_unlimited">مجموعات مخصصة بلا حدود</string>
     <string name="pm_dual">وضع ثنائي اللغة ١١ × ١١</string>
     <string name="pm_teams">لوحة نقاط الفرق</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">بانتظار الموافقة</string>
     <string name="pm_owned">تم الفتح</string>
     <string name="pm_simple">تلميحات قصيرة فقط</string>
+    <string name="pm_history">التاريخ والمعالم</string>
+    <string name="pm_professions">المهن</string>
+    <string name="pm_inventions">الاختراعات</string>
+    <string name="pm_nature">الطبيعة والطقس</string>
+    <string name="pm_festivals">مهرجانات العالم</string>
+    <string name="pm_kitchen">المطبخ والطهي</string>
+    <string name="pm_school">الحياة الدراسية</string>
+    <string name="pm_fantasy">أساطير وخيال</string>
+    <string name="pm_catalog">١٦ مجموعة و١٩٢٠ كلمة</string>
+    <string name="pm_lightning">جولة خاطفة</string>
+    <string name="pm_classic">جولة كلاسيكية</string>
+    <string name="pm_extra">وقت إضافي</string>
+    <string name="pm_kids">لعب حر للأطفال</string>
+    <string name="pm_end_round">إنهاء الجولة</string>
+    <string name="pm_taboo">الكلمات الممنوعة</string>
+    <string name="pm_forbidden">ممنوع</string>
+    <string name="pm_taboo_help">قدّم تلميحات من دون نطق أي من الكلمتين باللون الأحمر.</string>
+    <string name="pm_party_music">موسيقى الحفلة</string>
+    <string name="pm_reduce_motion">تقليل الحركة</string>
 </resources>

@@ -45,7 +45,6 @@
     <string name="pm_once">Pague uma vez.</string>
     <string name="pm_forever">Jogue para sempre.</string>
     <string name="pm_ads">Sem anúncios.</string>
-    <string name="pm_eight">8 baralhos / mais de 960 palavras</string>
     <string name="pm_unlimited">Baralhos personalizados ilimitados</string>
     <string name="pm_dual">Modo bilíngue 11 × 11</string>
     <string name="pm_teams">Placar por equipe</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">Aguardando aprovação</string>
     <string name="pm_owned">Liberado</string>
     <string name="pm_simple">Só pistas curtas</string>
+    <string name="pm_history">História e monumentos</string>
+    <string name="pm_professions">Profissões</string>
+    <string name="pm_inventions">Invenções</string>
+    <string name="pm_nature">Natureza e clima</string>
+    <string name="pm_festivals">Festas do mundo</string>
+    <string name="pm_kitchen">Na cozinha</string>
+    <string name="pm_school">Vida escolar</string>
+    <string name="pm_fantasy">Mitos e fantasia</string>
+    <string name="pm_catalog">16 baralhos / 1.920 palavras</string>
+    <string name="pm_lightning">Relâmpago</string>
+    <string name="pm_classic">Clássico</string>
+    <string name="pm_extra">Tempo extra</string>
+    <string name="pm_kids">Crianças sem tempo limite</string>
+    <string name="pm_end_round">Encerrar rodada</string>
+    <string name="pm_taboo">Palavras proibidas</string>
+    <string name="pm_forbidden">Proibido</string>
+    <string name="pm_taboo_help">Dê dicas sem dizer nenhuma das duas palavras em vermelho.</string>
+    <string name="pm_party_music">Música de festa</string>
+    <string name="pm_reduce_motion">Reduzir movimento</string>
 </resources>

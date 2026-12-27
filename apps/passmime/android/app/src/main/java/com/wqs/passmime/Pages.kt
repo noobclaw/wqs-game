@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,20 +28,19 @@ import androidx.activity.result.contract.ActivityResultContracts
         verticalArrangement=Arrangement.spacedBy(14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         Heading(custom?.name ?: l(deck.id))
         Badge(art,112)
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf(30,60,90).forEach { n ->
-                FilterChip(duration==n,{duration=n;persist()},{Text("$n "+l("seconds"))},Modifier.weight(1f))
-            }
-        }
+        RoundPicker()
+        Title(Score(duration=duration).mode(LocalLabels.current),16,Coral)
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             FilterChip(tilt,{tilt=true;persist()},{Text(l("hybrid"))})
             FilterChip(!tilt,{tilt=false;persist()},{Text(l("tap"))})
         }
         TileBox {
             if(custom==null) {
+                SwitchLine("taboo",Icons.Default.Block,taboo) { taboo=it }
+                if (taboo) Text(l("taboo_help"))
                 if(pro) Language(true) else Line(l("second")+" · Pro",Icons.Default.Lock,Gold,{page=Page.PAYWALL})
                 SwitchLine("family",Icons.Default.FamilyRestroom,family) { family=it }
-                if(family) SwitchLine("simple",Icons.Default.ShortText,simple) { simple=it }
+                if(family) SwitchLine("simple",Icons.AutoMirrored.Filled.ShortText,simple) { simple=it }
             }
             if(pro) {
                 Title(l("teams"))
@@ -105,7 +105,9 @@ import androidx.activity.result.contract.ActivityResultContracts
             Line(l("privacy")+"\n"+url,Icons.Default.FrontHand,Green,{open(url)})
         }
         TileBox {
-            SwitchLine("sound",Icons.Default.VolumeUp,sound) { sound=it }
+            SwitchLine("party_music",Icons.Default.MusicNote,partyMusic) { partyMusic=it }
+            SwitchLine("reduce_motion",Icons.Default.Accessibility,reduceMotion) { reduceMotion=it }
+            SwitchLine("sound",Icons.AutoMirrored.Filled.VolumeUp,sound) { sound=it }
             SwitchLine("haptics",Icons.Default.Vibration,haptics) { haptics=it }
             Line(l("tilt"),Icons.Default.ScreenRotation,Color(0xff33768d)) {
                 Text(l(listOf("low","medium","high")[sensitivity]))
@@ -116,7 +118,7 @@ import androidx.activity.result.contract.ActivityResultContracts
             }
         }
         TileBox {
-            Line(l("replay"),Icons.Default.Help,Color(0xff2980b7),{replay()})
+            Line(l("replay"),Icons.AutoMirrored.Filled.Help,Color(0xff2980b7),{replay()})
             Line(l("rate"),Icons.Default.Star,Gold,{open("https://play.google.com/store/apps/details?id=com.wqs.passmime")})
         }
         TileBox {
@@ -139,7 +141,7 @@ import androidx.activity.result.contract.ActivityResultContracts
             Title(l("ads"),33,Coral)
         }
         TileBox {
-            Line(l("eight"),Icons.Default.GridView)
+            Line(l("catalog"),Icons.Default.GridView)
             Line(l("unlimited"),Icons.Default.AddCircle,Color(0xff8c60d6))
             Line(l("dual"),Icons.Default.Language,Color(0xff3087b1))
             Line(l("teams"),Icons.Default.Groups,Green)
@@ -172,8 +174,10 @@ import androidx.activity.result.contract.ActivityResultContracts
     }
 }
 @Composable fun Hub.Guide() {
-    val transition = rememberInfiniteTransition(label="guide")
-    val dy by transition.animateFloat(0f,9f,infiniteRepeatable(tween(580),RepeatMode.Reverse),label="arrow")
+    val dy = if (animate) {
+        val transition = rememberInfiniteTransition(label="guide")
+        transition.animateFloat(0f,9f,infiniteRepeatable(tween(580),RepeatMode.Reverse),label="arrow").value
+    } else 0f
     Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.64f)).verticalScroll(rememberScrollState()).padding(14.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(17.dp)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

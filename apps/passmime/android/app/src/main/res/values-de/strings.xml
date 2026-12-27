@@ -22,7 +22,7 @@
     <string name="pm_high">Hoch</string>
     <string name="pm_replay">Interaktive Anleitung wiederholen</string>
     <string name="pm_rate">App bewerten</string>
-    <string name="pm_restore">Käufe wiederherstellen</string>
+    <string name="pm_restore">Käufe reaktivieren</string>
     <string name="pm_seconds">Sekunden</string>
     <string name="pm_tap">Nur tippen</string>
     <string name="pm_hybrid">Neigen und tippen</string>
@@ -45,7 +45,6 @@
     <string name="pm_once">Einmal zahlen.</string>
     <string name="pm_forever">Für immer spielen.</string>
     <string name="pm_ads">Ohne Werbung.</string>
-    <string name="pm_eight">8 Stapel / über 960 Begriffe</string>
     <string name="pm_unlimited">Unbegrenzt eigene Stapel</string>
     <string name="pm_dual">11 × 11 Sprachpaare</string>
     <string name="pm_teams">Teamwertung</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">Wartet auf Freigabe</string>
     <string name="pm_owned">Freigeschaltet</string>
     <string name="pm_simple">Nur kurze Begriffe</string>
+    <string name="pm_history">Geschichte &amp; Bauwerke</string>
+    <string name="pm_professions">Berufe</string>
+    <string name="pm_inventions">Erfindungen</string>
+    <string name="pm_nature">Natur &amp; Wetter</string>
+    <string name="pm_festivals">Feste der Welt</string>
+    <string name="pm_kitchen">Küche &amp; Kochen</string>
+    <string name="pm_school">Schule &amp; Campus</string>
+    <string name="pm_fantasy">Mythen &amp; Fantasie</string>
+    <string name="pm_catalog">16 Stapel / 1.920 Begriffe</string>
+    <string name="pm_lightning">Blitzrunde</string>
+    <string name="pm_classic">Klassisch</string>
+    <string name="pm_extra">Verlängerung</string>
+    <string name="pm_kids">Freies Kinderspiel</string>
+    <string name="pm_end_round">Runde beenden</string>
+    <string name="pm_taboo">Verbotene Wörter</string>
+    <string name="pm_forbidden">Verboten</string>
+    <string name="pm_taboo_help">Gib Hinweise, ohne die beiden roten Wörter zu sagen.</string>
+    <string name="pm_party_music">Partymusik</string>
+    <string name="pm_reduce_motion">Bewegung reduzieren</string>
 </resources>

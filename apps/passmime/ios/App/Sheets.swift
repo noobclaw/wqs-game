@@ -23,7 +23,8 @@ extension Hub {
               "skip")
           }.foregroundStyle(.white).environment(\.layoutDirection, .leftToRight)
           Image(systemName: "arrow.down.circle.fill").font(.largeTitle).foregroundStyle(Color.amber)
-            .offset(y: pulse ? 5 : -3).onAppear {
+            .offset(y: animate && pulse ? 5 : -3).onAppear {
+              guard animate else { return }
               withAnimation(.easeInOut(duration: 0.62).repeatForever()) { pulse = true }
             }
           VStack(spacing: 16) {
@@ -119,6 +120,8 @@ extension Hub {
           }
         }.padding().surface()
         VStack(spacing: 14) {
+          Toggle(isOn: $partyMusic) { Label(l("party_music"), systemImage: "music.note") }
+          Toggle(isOn: $reduceMotion) { Label(l("reduce_motion"), systemImage: "figure.stand") }
           Toggle(isOn: $sound) { Label(l("sound"), systemImage: "speaker.wave.2.fill") }
           Divider()
           Toggle(isOn: $haptics) { Label(l("haptics"), systemImage: "waveform") }
@@ -170,7 +173,7 @@ extension Hub {
                   i]
               )
               .foregroundStyle([Color.coral, .purple, .blue, .emerald][i]).frame(width: 36)
-              Text(l(["eight", "unlimited", "dual", "teams"][i]))
+              Text(l(["catalog", "unlimited", "dual", "teams"][i]))
             }.frame(minHeight: 41)
           }
         }.padding().frame(maxWidth: .infinity, alignment: .leading).surface()

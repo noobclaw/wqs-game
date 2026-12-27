@@ -25,20 +25,22 @@ import kotlin.random.Random
 enum class Page { HOME, OPTIONS, CUSTOM, SETTINGS, PAYWALL, HELP, GUIDE, GAME, SUMMARY, SHARE }
 class MainActivity : ComponentActivity() {
     private lateinit var hub: Hub
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hub = Hub(this)
         setContent { hub.Root() }
     }
     override fun onResume() {
         super.onResume()
+        hub.systemMotion = android.animation.ValueAnimator.areAnimatorsEnabled()
         hub.foreground = true
         hub.shop.refresh()
     }
     override fun onPause() {
         hub.foreground = false
         hub.pause()
+        hub.fx.silence()
         super.onPause()
     }
     override fun onDestroy() {
@@ -71,6 +73,12 @@ class Hub(val activity: MainActivity) {
     var lang by mutableStateOf(prefs.getString("lang",preferred)!!)
     var second by mutableStateOf(prefs.getString("second","")!!)
     var duration by mutableIntStateOf(prefs.getInt("duration",60))
+    var taboo by mutableStateOf(prefs.getBoolean("taboo",false))
+    var partyMusic by mutableStateOf(prefs.getBoolean("partyMusic",false))
+    var reduceMotion by mutableStateOf(prefs.getBoolean("reduceMotion",false))
+    var systemMotion by mutableStateOf(true)
+    val animate get() = !reduceMotion && systemMotion
+    var outgoing by mutableStateOf<Card?>(null)
     var tilt by mutableStateOf(prefs.getBoolean("tilt",true))
     var sensitivity by mutableIntStateOf(prefs.getInt("sensitivity",1))
     var sound by mutableStateOf(prefs.getBoolean("sound",true))
@@ -98,6 +106,7 @@ class Hub(val activity: MainActivity) {
     fun persist() {
         prefs.edit().putString("lang",lang).putString("second",second).putInt("duration",duration)
             .putInt("sensitivity",sensitivity).putBoolean("sound",sound).putBoolean("haptics",haptics)
+            .putBoolean("taboo",taboo).putBoolean("reduceMotion",reduceMotion).putBoolean("partyMusic",partyMusic)
             .putBoolean("tilt",tilt).putBoolean("family",family).putBoolean("simple",simple).putBoolean("hide",hide).apply()
     }
     fun play(effect: String) = fx.play(effect,sound,haptics)
@@ -107,12 +116,12 @@ class Hub(val activity: MainActivity) {
         if (!shop.access.allows(if (custom == null) deck.id else "custom")) { page = Page.PAYWALL; return }
         if (!pro) teams = 0
         if (!again || !pro) board = TeamScoreboard(teams)
-        val cards = custom?.words?.map { Card(it) } ?: deck.cards(lang,if (pro) second else "",family && simple)
+        val cards = custom?.words?.map { Card(it) } ?: deck.cards(lang,if (pro) second else "",family && simple,taboo)
         game = GameEngine(cards,duration,Random.nextInt()).apply { start() }
         flash = null
         sync()
         page = Page.GAME
-        play("tick")
+        if (!game.untimed) play("tick")
     }
     fun sync() {
         phase = game.phase
@@ -127,6 +136,7 @@ class Hub(val activity: MainActivity) {
         if (!foreground) return
         if (page == Page.GUIDE && guide.step == 2) guide = guide.answer(result)
         else if (page == Page.GAME && phase == Phase.ACTIVE) {
+            outgoing = card
             game.answer(result)
             sync()
         } else return
@@ -134,10 +144,17 @@ class Hub(val activity: MainActivity) {
         flashId++
         play(if (result == Outcome.CORRECT) "win" else "skip")
     }
+    fun endFreePlay() {
+        game.endFreePlay()
+        sync()
+        if (phase == Phase.SUMMARY) finish()
+    }
     fun finish() {
-        play("bell")
+        if (page != Page.GAME || phase != Phase.SUMMARY) return
+        fx.party(false)
+        play(if (game.highScore) "fanfare" else "bell")
         val name = if (teams == 0) player else activity.translated(lang)("team")+" "+(board.turn+1)
-        score = Score(art,custom?.name.orEmpty(),name,points,game.passCount,duration)
+        score = Score(art,custom?.name.orEmpty(),name,points,game.passCount,duration,taboo && custom == null)
         board.record(points)
         if (points > (best?.good ?: -1)) {
             best = score
@@ -169,18 +186,21 @@ class Hub(val activity: MainActivity) {
     }
     LaunchedEffect(game,playing,phase == Phase.PAUSED) {
         var next = SystemClock.elapsedRealtime()
-        while (page == Page.GAME && phase in listOf(Phase.COUNTDOWN,Phase.ACTIVE)) {
+        while (!game.untimed && page == Page.GAME && phase in listOf(Phase.COUNTDOWN,Phase.ACTIVE)) {
             next += 1000
             delay((next-SystemClock.elapsedRealtime()).coerceAtLeast(1))
             if (foreground && page == Page.GAME) {
                 game.tick()
                 sync()
-                if (phase == Phase.COUNTDOWN) play("tick")
+                if (phase == Phase.COUNTDOWN || game.lastTen) play("tick")
                 if (phase == Phase.SUMMARY) finish()
             }
         }
     }
-    LaunchedEffect(flashId) { delay(210); flash = null }
+    LaunchedEffect(flashId) { delay(670); flash = null; outgoing = null }
+    LaunchedEffect(foreground,partyMusic,playing,phase) {
+        fx.party(foreground && partyMusic && playing && phase == Phase.ACTIVE)
+    }
     val listening = foreground && ((playing && phase==Phase.ACTIVE && tilt) || (page==Page.GUIDE && guide.step==2))
     DisposableEffect(listening,sensitivity) {
         val motion = if (listening) Motion(activity,sensitivity,::answer).also { it.start() } else null
@@ -198,9 +218,7 @@ class Hub(val activity: MainActivity) {
         else lightColorScheme(primary=Coral,background=Cream,surface=White,onBackground=Ink,onSurface=Ink)) {
         CompositionLocalProvider(LocalLayoutDirection provides if (lang=="ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             LocalLabels provides l) {
-            Surface(Modifier.fillMaxSize(),color = if (playing && flash != null) {
-                if (flash == Outcome.CORRECT) Green else Gold
-            } else MaterialTheme.colorScheme.background) {
+            Surface(Modifier.fillMaxSize(),color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.linen().safeDrawingPadding().padding(horizontal=if (playing) 0.dp else 18.dp),
                     horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
                     when(page) {
@@ -212,7 +230,10 @@ class Hub(val activity: MainActivity) {
                         Page.HELP -> Help()
                         Page.GUIDE -> Guide()
                         Page.GAME -> Game()
-                        Page.SUMMARY -> Summary()
+                        Page.SUMMARY -> Box(Modifier.fillMaxSize()) {
+                            Summary()
+                            if (animate && game.highScore) PartyShower(true)
+                        }
                         Page.SHARE -> Share()
                     }
                 }

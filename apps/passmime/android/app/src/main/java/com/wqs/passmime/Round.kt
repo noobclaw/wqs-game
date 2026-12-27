@@ -20,32 +20,48 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Size
 import kotlin.math.sin
 import kotlin.math.cos
 
 @Composable private fun Fit(value:String, limit:Int, height:Dp) {
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max=height),contentAlignment=Alignment.Center) {
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val measure = rememberTextMeasurer()
-        val style = remember(value,constraints,limit,measure) {
+        val style = remember(value,constraints,limit,measure,rtl) {
             var size = limit
             var current: TextStyle
             do {
-                current = TextStyle(fontSize=size.sp,lineHeight=(size*1.24).sp,textAlign=TextAlign.Center,
+                current = TextStyle(fontSize=size.sp,lineHeight=(size*1.24).sp,textAlign=if (rtl) TextAlign.Right else TextAlign.Center,
                     fontWeight=FontWeight.Black,textDirection=TextDirection.Content)
                 size -= 2
             } while (size >= 10 && measure.measure(value,current,maxLines=2,constraints=constraints).hasVisualOverflow)
             current
         }
-        Text(value,style=style,maxLines=2,overflow=TextOverflow.Ellipsis)
+        Text(value,Modifier.fillMaxWidth(),style=style,maxLines=2,overflow=TextOverflow.Ellipsis)
     }
 }
 @Composable fun Clue(clue:Card,small:Boolean=false) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=if(small) 50.dp else 72.dp),
         contentAlignment=Alignment.Center) {
-        val height = maxHeight
+        val height = if (clue.taboo.size == 2) maxOf(0.dp, maxHeight - 56.dp) else maxHeight
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
             Fit(clue.word,if(small) 34 else 76,if(clue.subtitle.isBlank()) height else height*.62f)
             if (clue.subtitle.isNotBlank()) Fit(clue.subtitle,if(small) 23 else 32,height*.38f)
+            if (clue.taboo.size == 2) {
+                Row(Modifier.fillMaxWidth().padding(top=6.dp).testTag("forbidden"),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    clue.taboo.forEach { term ->
+                        Surface(Modifier.weight(1f),shape=RoundedCornerShape(14.dp),
+                            color=Color(0xffbd263e),contentColor=White) {
+                            Box(Modifier.height(48.dp).padding(horizontal=10.dp),contentAlignment=Alignment.Center) {
+                                Fit(l("forbidden")+" · "+term,21,46.dp)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -72,15 +88,17 @@ import kotlin.math.cos
                 Title(clock.toString(),100,Coral)
             }
             Phase.ACTIVE -> {
-                Box(Modifier.fillMaxSize().padding(top=66.dp,bottom=12.dp),contentAlignment=Alignment.Center) {
-                    card?.let { Clue(it) }
+                if (animate && clock in 1..10 && !game.untimed) key(clock) { Heartbeat() }
+                Box(Modifier.fillMaxSize().padding(top=66.dp,bottom=8.dp),contentAlignment=Alignment.Center) {
+                    key(flashId) { AnimatedClue() }
                 }
+                if (animate && flash == Outcome.CORRECT) key(flashId) { PartyShower(false) }
                 Zones()
                 Surface(onClick={pause()},modifier=Modifier.align(Alignment.TopCenter).padding(top=5.dp).testTag("pause"),
                     shape=CircleShape,shadowElevation=5.dp) {
                     Row(Modifier.padding(horizontal=11.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Box(contentAlignment=Alignment.Center) {
+                        if (game.untimed) Title("∞",26,Coral) else Box(contentAlignment=Alignment.Center) {
                             CircularProgressIndicator(progress={ clock.toFloat()/duration },modifier=Modifier.size(40.dp),
                                 color=Coral,strokeWidth=3.5.dp,trackColor=Cream)
                             Title("${clock/60}:${(clock%60).toString().padStart(2,'0')}",13)
@@ -89,11 +107,13 @@ import kotlin.math.cos
                         Title(points.toString(),21)
                     }
                 }
+                if (game.untimed) EndButton(Modifier.align(Alignment.TopEnd))
             }
             Phase.PAUSED -> Column(Modifier.widthIn(max=300.dp),horizontalAlignment=Alignment.CenterHorizontally,
                 verticalArrangement=Arrangement.spacedBy(17.dp)) {
                 Title(l("paused"),30)
                 Primary(l("resume"),tag="resume") { game.resume();sync() }
+                if (game.untimed) EndButton(Modifier)
                 TextButton(onClick={page=Page.HOME}) { Text(l("home")) }
             }
             else -> Unit
@@ -128,12 +148,15 @@ import kotlin.math.cos
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Title(custom?.name ?: l(deck.id))
-            Text("$duration "+l("seconds"))
+            Title(custom?.name ?: l(deck.id),15,modifier=Modifier.weight(1f))
+            if (score.taboo) ModeBadge(l("taboo"),Coral)
+            ModeBadge(score.mode(LocalLabels.current),Gold)
         }
         Surface(Modifier.weight(1f).fillMaxWidth(),shape=RoundedCornerShape(22.dp),shadowElevation=3.dp) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
-                game.results.forEach { result ->
+            val rows = remember(game) { game.results }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(14.dp)) {
+                items(rows.size) { index ->
+                    val result = rows[index]
                     val good = result.outcome==Outcome.CORRECT
                     Row(Modifier.fillMaxWidth().heightIn(min=37.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -147,7 +170,7 @@ import kotlin.math.cos
                 }
             }
         }
-        Primary(l("again"),Icons.Default.Replay) { start(true) }
+        Primary(l("again"),Icons.Default.Replay,"again") { start(true) }
         TextButton(onClick={previous=Page.SUMMARY;page=Page.SHARE}) {
             Icon(Icons.Default.Share,null); Title(l("share"),16,Coral)
         }
@@ -162,5 +185,88 @@ import kotlin.math.cos
         Text("1080 × 1350 px")
         TileBox { SwitchLine("hide",Icons.Default.Person,hide) { hide=it } }
         Primary(l("share"),Icons.Default.Share) { ResultCard.share(activity,result) }
+    }
+}
+@Composable private fun RowScope.ModeBadge(value:String,tint:Color) {
+    Box(Modifier.weight(1f).background(tint.copy(alpha=.16f),RoundedCornerShape(15.dp)).padding(7.dp)) {
+        Fit(value,14,38.dp)
+    }
+}
+
+@Composable private fun Hub.EndButton(modifier:Modifier) {
+    FilledTonalButton(onClick=::endFreePlay,modifier=modifier.padding(6.dp).testTag("end-round")) {
+        Text(l("end_round"))
+    }
+}
+
+@Composable private fun progress(ms:Int): State<Float> {
+    val value = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { value.animateTo(1f,tween(ms,easing=LinearEasing)) }
+    return value.asState()
+}
+
+@Composable private fun Hub.AnimatedClue() {
+    val current = card ?: return
+    val old = outgoing
+    if (!animate || flash == null) {
+        Clue(current)
+    } else if (flash == Outcome.PASSED && old != null) {
+        val t by progress(260)
+        val q = (t - .5f)*2
+        Box(Modifier.graphicsLayer {
+            rotationY = if (q < 0) -88*(1+q) else 85*(1-q)
+            translationX = if (q < 0) -170.dp.toPx()*(1+q) else 0f
+            cameraDistance = 12*density
+        }) { Clue(if (q < 0) old else current) }
+    } else {
+        val t by progress(480)
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(Brush.radialGradient(listOf(Green.copy(alpha=.4f*(1-t)),Color.Transparent),
+                radius=size.width*.48f))
+        }
+        Box(Modifier.graphicsLayer {
+            scaleX = 1f + .08f*sin(10*t)*(1-t)*(1-t)
+            scaleY = scaleX
+        }) { Clue(current) }
+    }
+}
+
+@Composable private fun Heartbeat() {
+    val t by progress(820)
+    Canvas(Modifier.fillMaxSize()) {
+        repeat(16) { i ->
+            drawRect(Coral.copy(alpha=.035f*(1-t)),style=Stroke((i+1)*4.dp.toPx()))
+        }
+    }
+}
+
+@Composable fun PartyShower(stars:Boolean) {
+    val t by progress(if (stars) 2400 else 660)
+    val palette = listOf(Coral,Green,Color.Magenta,Gold,Color(0xff8855ee),Color.Cyan)
+    Canvas(Modifier.fillMaxSize()) {
+        if (t >= 1) return@Canvas
+        repeat(54) { i ->
+            val a = i * 2.39996f
+            val speed = .35f + (i%9)*.06f
+            val x = if (stars) (i*37%101)/100f + sin(a+7*t)*.04f else .5f + cos(a)*t*speed
+            val y = if (stars) (1.4f+speed)*t - (i%7)*.13f else .54f + (sin(a)*speed-.65f)*t + 1.12f*t*t
+            val point = Offset(size.width*x,size.height*y)
+            val opacity = minOf(1f,(1-t)*4)
+            rotate((a+9*t)*57.3f,point) {
+                if (stars) {
+                    val star = Path()
+                    repeat(10) { j ->
+                        val angle = j * .6283185f
+                        val r = (if (j%2==0) 14 else 6)*density*speed
+                        val vertex = point + Offset(r*cos(angle),r*sin(angle))
+                        if (j==0) star.moveTo(vertex.x,vertex.y) else star.lineTo(vertex.x,vertex.y)
+                    }
+                    star.close()
+                    drawPath(star,if (i%2==0) Color(0xffffce47) else Color(0xffffa321),alpha=opacity)
+                } else {
+                    drawRect(palette[i%6],point-Offset(3*density,6*density),Size(6*density,12*density),opacity)
+                }
+            }
+        }
     }
 }

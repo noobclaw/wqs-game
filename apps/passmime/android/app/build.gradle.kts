@@ -12,8 +12,8 @@ android {
         applicationId = "com.wqs.passmime"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -41,14 +41,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
-    sourceSets["main"].assets.srcDirs("../../shared/decks", "../../design/badges", "build/generated/tones")
 }
-
-val copyAudio by tasks.registering(Copy::class) {
-    from("../../shared/sounds") { include("*.wav") }
-    into(layout.buildDirectory.dir("generated/tones"))
-}
-tasks.named("preBuild").configure { dependsOn(copyAudio) }
 
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2025.04.01")

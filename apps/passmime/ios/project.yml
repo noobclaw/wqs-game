@@ -7,8 +7,9 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: 32LC7XDUPD
-    MARKETING_VERSION: 1.0.0
-    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 2.0.0
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    CURRENT_PROJECT_VERSION: 2
     GENERATE_INFOPLIST_FILE: YES
 targets:
   PassMime:
@@ -17,13 +18,6 @@ targets:
     sources:
       - App
       - Core
-      - path: ../shared/decks/decks.json
-        buildPhase: resources
-      - path: ../shared/sounds
-        includes: ["*.wav"]
-        buildPhase: resources
-      - path: ../design/badges
-        buildPhase: resources
     settings:
       base:
         GENERATE_INFOPLIST_FILE: NO

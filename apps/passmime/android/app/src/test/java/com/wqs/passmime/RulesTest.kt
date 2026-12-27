@@ -98,7 +98,8 @@ class RulesTest {
         assertEquals(family,store.load())
     }
     @Test fun unlockAndRestore() {
-        val features = listOf("animals","food","sports","movies","music","travel","feelings","space","custom","teams","dual")
+        val features = listOf("animals","food","sports","movies","music","travel","feelings","space",
+            "history", "professions", "inventions", "nature", "festivals", "kitchen", "school", "fantasy", "custom","teams","dual")
         val free = Access()
         assertEquals(listOf("animals","food","sports"),features.filter(free::allows))
         assertFalse(free.reconcile(listOf("unknown")).unlocked)
@@ -136,5 +137,102 @@ class RulesTest {
         assertTrue(ReviewPromptGate.eligible(3*day,0,3,null))
         assertFalse(ReviewPromptGate.eligible(33*day-1,0,8,3*day))
         assertTrue(ReviewPromptGate.eligible(33*day,0,8,3*day))
+    }
+    @Test fun freePlayStartsImmediately() {
+        val g = GameEngine(listOf(Card("A")),0,1)
+        g.start()
+        assertEquals(Phase.ACTIVE,g.phase)
+        repeat(600) { g.tick() }
+        assertEquals(Phase.ACTIVE,g.phase)
+        assertEquals(0,g.remaining)
+    }
+    @Test fun modes() {
+        assertEquals(listOf(30,60,90,0),roundDurations)
+        assertEquals(listOf("lightning","classic","extra","kids"),roundDurations.map(::modeKey))
+    }
+    private fun checkDuration(seconds: Int) {
+        val g = active("A",duration=seconds)
+        g.endFreePlay()
+        assertEquals(seconds,g.remaining)
+        repeat(seconds-1) { g.tick() }
+        assertEquals(Phase.ACTIVE,g.phase)
+        assertEquals(1,g.remaining)
+        g.tick()
+        g.answer(Outcome.CORRECT)
+        assertEquals(Phase.SUMMARY,g.phase)
+        assertEquals(0,g.correctCount)
+    }
+    @Test fun lightning() = checkDuration(30)
+    @Test fun classic() = checkDuration(60)
+    @Test fun extra() = checkDuration(90)
+    @Test fun finalBeats() {
+        val g = active("A",duration=11)
+        assertFalse(g.lastTen)
+        g.tick()
+        assertTrue(g.lastTen)
+        g.pause()
+        assertFalse(g.lastTen)
+        g.resume()
+        repeat(10) { assertTrue(g.lastTen); g.tick() }
+        assertFalse(g.lastTen)
+        assertFalse(active("A",duration=0).lastTen)
+    }
+    @Test fun endFreePlay() {
+        val g = active("A",duration=0)
+        g.answer(Outcome.CORRECT)
+        g.endFreePlay()
+        g.endFreePlay()
+        g.answer(Outcome.PASSED)
+        assertEquals(Phase.SUMMARY,g.phase)
+        assertEquals(1,g.correctCount)
+        assertEquals(0,g.passCount)
+    }
+    @Test fun pausedFreePlay() {
+        val g = active("A",duration=0)
+        g.pause()
+        g.answer(Outcome.CORRECT)
+        g.endFreePlay()
+        g.resume()
+        assertEquals(Phase.SUMMARY,g.phase)
+        assertTrue(g.results.isEmpty())
+        assertEquals(Phase.IDLE,active("A",duration=-1).phase)
+    }
+    @Test fun forbiddenWords() {
+        val d = Json.decodeFromString<Deck>("""{"id":"animals","free":true,"words":[{"en":"Elephant","ar":"فيل","taboo":{"en":["Trunk","Ivory"],"ar":["خرطوم","عاج"]}}]}""")
+        assertEquals(listOf(Card("Elephant","فيل")),d.cards("en","ar",false,false))
+        assertEquals(listOf(Card("فيل","Elephant",listOf("خرطوم","عاج"))),d.cards("ar","en",true,true))
+    }
+    @Test fun legacyClues() {
+        val d = Json.decodeFromString<Deck>("""{"id":"food","free":true,"words":[{"en":"Pie"},{"en":"Pie · Slice"}]}""")
+        assertEquals(listOf(Card("Pie")),d.cards("en","",true,true))
+    }
+    @Test fun celebrationBoundary() {
+        val g = active("A")
+        repeat(7) { g.answer(Outcome.CORRECT) }
+        g.answer(Outcome.PASSED)
+        assertFalse(g.highScore)
+        g.answer(Outcome.CORRECT)
+        assertTrue(g.highScore)
+    }
+    @Test fun translations() {
+        val json = java.io.File("src/main/assets/decks.json").readText()
+        val catalog = Json.decodeFromString<Catalog>(json)
+        assertEquals(16,catalog.decks.size)
+        assertEquals(11,languages.size)
+        assertEquals(listOf("animals","food","sports"),catalog.decks.filter { it.free }.map { it.id })
+        for (deck in catalog.decks) {
+            assertEquals(deck.free,Access().allows(deck.id))
+            assertTrue(Access(true).allows(deck.id))
+            for (lang in languages) {
+                val cards = deck.cards(lang,"",false,true)
+                assertEquals(120,cards.map { it.word }.distinct().size)
+                assertTrue(cards.all { it.taboo.size == 2 && it.word !in it.taboo })
+                for (second in languages) {
+                    assertTrue(deck.cards(lang,second,false).all { it.subtitle.isNotBlank() && it.taboo.isEmpty() })
+                }
+            }
+        }
+        val first = catalog.decks.first()
+        assertEquals(Card("Elephant","فيل",listOf("Trunk","Ivory")),first.cards("en","ar",false,true).first())
     }
 }

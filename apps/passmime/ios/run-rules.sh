@@ -10,4 +10,4 @@ if [[ "$(xcode-select -p)" == */CommandLineTools ]]; then
   args=(-Xswiftc -F -Xswiftc "$frameworks" -Xlinker -rpath -Xlinker "$frameworks"
         -Xlinker -rpath -Xlinker "$frameworks/../usr/lib")
 fi
-swift test --disable-sandbox --scratch-path build/spm --cache-path build/cache "${args[@]}"
+swift test -Xswiftc -warnings-as-errors --disable-sandbox --scratch-path build/spm --cache-path build/cache --config-path build/config --security-path build/security "${args[@]}"

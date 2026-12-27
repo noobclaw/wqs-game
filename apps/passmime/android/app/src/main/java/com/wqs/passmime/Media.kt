@@ -18,7 +18,28 @@ fun Context.translated(lang: String): (String) -> String {
     val local = createConfigurationContext(config)
     return { key -> local.getString(labels.getValue(key)) }
 }
-fun Context.badge(key: String): Bitmap = assets.open("$key.png").use { requireNotNull(BitmapFactory.decodeStream(it)) }
+private val badges = mapOf(
+    "animals" to R.drawable.animals,
+    "food" to R.drawable.food,
+    "sports" to R.drawable.sports,
+    "movies" to R.drawable.movies,
+    "music" to R.drawable.music,
+    "travel" to R.drawable.travel,
+    "feelings" to R.drawable.feelings,
+    "space" to R.drawable.space,
+    "history" to R.drawable.history,
+    "professions" to R.drawable.professions,
+    "inventions" to R.drawable.inventions,
+    "nature" to R.drawable.nature,
+    "festivals" to R.drawable.festivals,
+    "kitchen" to R.drawable.kitchen,
+    "school" to R.drawable.school,
+    "fantasy" to R.drawable.fantasy,
+    "masks" to R.drawable.masks,
+    "star" to R.drawable.star,
+    "linen" to R.drawable.linen,
+)
+fun Context.badge(key: String): Bitmap = requireNotNull(BitmapFactory.decodeResource(resources,badges.getValue(key)))
 
 class Motion(context: Context, sensitivity: Int, private val receive: (Outcome)->Unit) : SensorEventListener {
     private val sensors = requireNotNull(context.getSystemService(SensorManager::class.java))
@@ -37,25 +58,63 @@ class Motion(context: Context, sensitivity: Int, private val receive: (Outcome)-
     }
 }
 
-class Effects(context: Context) {
+class Effects(private val context: Context) {
     private val audio = requireNotNull(context.getSystemService(AudioManager::class.java))
     @Suppress("DEPRECATION")
     private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     private val pool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val sounds = listOf("tick","win","skip","bell").associateWith { key ->
+    private val sounds = listOf("tick","win","skip","bell","fanfare").associateWith { key ->
         context.assets.openFd("$key.wav").use { pool.load(it,1) }
     }
     fun play(key: String, sound: Boolean, haptics: Boolean) {
         if (sound && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) pool.play(sounds.getValue(key),1f,1f,1,0,1f)
         if (haptics) vibrator.vibrate(VibrationEffect.createOneShot(if (key=="win") 48L else 24L,VibrationEffect.DEFAULT_AMPLITUDE))
     }
-    fun close() = pool.release()
+    private var music: MediaPlayer? = null
+    private var closed = false
+    fun party(enabled: Boolean) {
+        if (closed) return
+        if (!enabled || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+            music?.takeIf { it.isPlaying }?.pause()
+            return
+        }
+        if (music == null) {
+            val player = MediaPlayer()
+            try {
+                context.assets.openFd("bgm_party.wav").use { player.setDataSource(it) }
+                player.isLooping = true
+                player.setVolume(.45f,.45f)
+                player.prepare()
+                music = player
+            } catch (_: Exception) {
+                player.release()
+                return
+            }
+        }
+        music?.start()
+    }
+    fun silence() {
+        party(false)
+        pool.autoPause()
+        vibrator.cancel()
+    }
+    fun close() {
+        closed = true
+        music?.release()
+        music = null
+        pool.release()
+    }
 }
 
 @Serializable data class Score(val deck:String = "animals", val title:String = "", val name:String = "",
-                               val good:Int = 0, val passed:Int = 0, val duration:Int = 60)
+                               val good:Int = 0, val passed:Int = 0, val duration:Int = 60, val taboo:Boolean = false) {
+    fun mode(l: (String)->String): String {
+        val title = l(modeKey(duration))
+        return if (duration == 0) title else "$title · $duration " + l("seconds")
+    }
+}
 object ResultCard {
     fun render(context: Context, score: Score, lang: String, hide: Boolean): Bitmap {
         val bitmap = Bitmap.createBitmap(1080,1350,Bitmap.Config.ARGB_8888)
@@ -121,7 +180,8 @@ object ResultCard {
             p.textSize *= minOf(1f,99f/p.measureText(value))
             c.drawText(value,left+(if(rtl) 47f else 75f),366f-(p.ascent()+p.descent())/2,p)
         }
-        text("${score.title.ifEmpty { l(score.deck) }}   ·   ${score.duration} ${l("seconds")}",420f,16f)
+        val challenge = if (score.taboo) "  ·  " + l("taboo") else ""
+        text("${score.title.ifEmpty { l(score.deck) }}  ·  ${score.mode(l)}$challenge",420f,16f)
         return bitmap
     }
     fun share(context: Context, result: Bitmap) {

@@ -61,12 +61,13 @@ import UniformTypeIdentifiers
 
 @MainActor final class Effects: ObservableObject {
   private var sounds = [String: AVAudioPlayer]()
+  private var music: AVAudioPlayer?
   private let motion = CMMotionManager()
   private var classifier = TiltClassifier()
   private var angle = 0.0
   init() {
     try? AVAudioSession.sharedInstance().setCategory(.ambient)
-    for key in ["tick", "win", "skip", "bell"] {
+    for key in ["tick", "win", "skip", "bell", "fanfare"] {
       if let url = Bundle.main.url(forResource: key, withExtension: "wav") {
         sounds[key] = try? AVAudioPlayer(contentsOf: url)
       }
@@ -78,6 +79,22 @@ import UniformTypeIdentifiers
       sounds[key]?.play()
     }
     if haptics { UIImpactFeedbackGenerator(style: key == "win" ? .medium : .soft).impactOccurred() }
+  }
+  func party(_ active: Bool) {
+    guard active else {
+      music?.pause()
+      return
+    }
+    if music == nil, let url = Bundle.main.url(forResource: "bgm_party", withExtension: "wav") {
+      music = try? AVAudioPlayer(contentsOf: url)
+      music?.numberOfLoops = -1
+      music?.volume = 0.45
+    }
+    if music?.isPlaying == false { music?.play() }
+  }
+  func silence() {
+    party(false)
+    for player in sounds.values { player.stop() }
   }
   func stop() { motion.stopDeviceMotionUpdates() }
   func listen(_ sensitivity: Double, _ receive: @escaping (Outcome) -> Void) {
@@ -117,6 +134,11 @@ struct Score: Codable {
   var good = 0
   var passed = 0
   var duration = 60
+  var taboo: Bool?
+  func mode(_ lang: String) -> String {
+    let title = tr(modeKey(duration), lang)
+    return duration == 0 ? title : "\(title) · \(duration) " + tr("seconds", lang)
+  }
 }
 func tr(_ key: String, _ lang: String) -> String {
   guard let path = Bundle.main.path(forResource: lang, ofType: "lproj"),

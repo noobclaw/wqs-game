@@ -48,4 +48,31 @@ final class Flow: XCTestCase {
     app.buttons["close"].tap()
     XCTAssertTrue(app.buttons["quick"].waitForExistence(timeout: 3))
   }
+
+  @MainActor func testFreeDeckChallenge() {
+    let app = XCUIApplication()
+    app.launch()
+    if app.buttons["skip"].waitForExistence(timeout: 3) { app.buttons["skip"].tap() }
+    XCTAssertTrue(app.buttons["deck-animals"].waitForExistence(timeout: 5))
+    app.buttons["deck-animals"].tap()
+    app.buttons["duration-0"].tap()
+    let challenge = app.switches["taboo"].firstMatch
+    XCTAssertTrue(challenge.waitForExistence(timeout: 3))
+    if challenge.value as? String == "0" { challenge.tap() }
+    app.buttons["play"].tap()
+    XCTAssertTrue(app.buttons["end-round"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.descendants(matching: .any)["forbidden"].firstMatch.exists)
+    app.buttons["got"].tap()
+    app.buttons["pass"].tap()
+    app.buttons["pause"].tap()
+    app.buttons["resume"].tap()
+    app.buttons["end-round"].tap()
+    XCTAssertTrue(app.buttons["again"].waitForExistence(timeout: 5))
+    app.buttons["again"].tap()
+    XCTAssertTrue(app.buttons["end-round"].waitForExistence(timeout: 5))
+    app.buttons["end-round"].tap()
+    app.buttons["close"].tap()
+    XCTAssertTrue(app.buttons["duration-0"].isSelected)
+    app.buttons["duration-60"].tap()
+  }
 }

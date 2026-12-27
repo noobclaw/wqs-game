@@ -31,4 +31,26 @@ class GuideTest {
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("quick").assertIsDisplayed()
     }
+
+    @Test fun freeDeckChallenge() {
+        if (ui.onAllNodesWithTag("skip").fetchSemanticsNodes().isNotEmpty()) ui.onNodeWithTag("skip").performClick()
+        ui.onNodeWithTag("deck-animals").performClick()
+        ui.onNodeWithTag("duration-0").performScrollTo().performClick()
+        val challenge = ui.onNodeWithTag("taboo").performScrollTo()
+        if (isOff().matches(challenge.fetchSemanticsNode())) challenge.performClick()
+        challenge.assertIsOn()
+        ui.onNodeWithTag("play").performScrollTo().performClick()
+        ui.onNodeWithTag("end-round").assertIsDisplayed()
+        ui.onNodeWithTag("forbidden").assertIsDisplayed()
+        ui.onNodeWithTag("got").performClick()
+        ui.onNodeWithTag("pass").performClick()
+        ui.onNodeWithTag("pause").performClick()
+        ui.onNodeWithTag("resume").performClick()
+        ui.onNodeWithTag("end-round").performClick()
+        ui.onNodeWithTag("again").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("end-round").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("duration-0").assertIsSelected()
+        ui.onNodeWithTag("duration-60").performClick()
+    }
 }

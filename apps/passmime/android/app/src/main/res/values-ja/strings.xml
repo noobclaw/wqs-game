@@ -45,7 +45,6 @@
     <string name="pm_once">お支払いは一度。</string>
     <string name="pm_forever">ずっと遊べる。</string>
     <string name="pm_ads">広告なし。</string>
-    <string name="pm_eight">8デッキ・960語以上</string>
     <string name="pm_unlimited">自作デッキ無制限</string>
     <string name="pm_dual">11 × 11の二言語表示</string>
     <string name="pm_teams">チーム得点表</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">承認待ち</string>
     <string name="pm_owned">解放済み</string>
     <string name="pm_simple">短いお題のみ</string>
+    <string name="pm_history">歴史と名所</string>
+    <string name="pm_professions">いろいろな職業</string>
+    <string name="pm_inventions">ひらめきと発明</string>
+    <string name="pm_nature">自然と天気</string>
+    <string name="pm_festivals">世界のお祭り</string>
+    <string name="pm_kitchen">キッチンと料理</string>
+    <string name="pm_school">学校生活</string>
+    <string name="pm_fantasy">神話と幻想</string>
+    <string name="pm_catalog">16デッキ・1,920問</string>
+    <string name="pm_lightning">電光石火</string>
+    <string name="pm_classic">クラシック</string>
+    <string name="pm_extra">たっぷり</string>
+    <string name="pm_kids">親子でのんびり</string>
+    <string name="pm_end_round">終了する</string>
+    <string name="pm_taboo">NGワードモード</string>
+    <string name="pm_forbidden">禁止</string>
+    <string name="pm_taboo_help">赤く表示された2つの言葉を使わずに説明しよう。</string>
+    <string name="pm_party_music">パーティー音楽</string>
+    <string name="pm_reduce_motion">視差効果を減らす</string>
 </resources>

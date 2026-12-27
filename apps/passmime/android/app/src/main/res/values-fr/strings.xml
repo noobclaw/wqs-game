@@ -45,7 +45,6 @@
     <string name="pm_once">Payez une fois.</string>
     <string name="pm_forever">Jouez à vie.</string>
     <string name="pm_ads">Sans publicité.</string>
-    <string name="pm_eight">8 paquets / 960 mots et plus</string>
     <string name="pm_unlimited">Paquets personnalisés illimités</string>
     <string name="pm_dual">Mode bilingue 11 × 11</string>
     <string name="pm_teams">Score par équipe</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">En attente d’approbation</string>
     <string name="pm_owned">Débloqué</string>
     <string name="pm_simple">Indices courts uniquement</string>
+    <string name="pm_history">Histoire et monuments</string>
+    <string name="pm_professions">Métiers</string>
+    <string name="pm_inventions">Inventions</string>
+    <string name="pm_nature">Nature et météo</string>
+    <string name="pm_festivals">Fêtes du monde</string>
+    <string name="pm_kitchen">En cuisine</string>
+    <string name="pm_school">Vie scolaire</string>
+    <string name="pm_fantasy">Mythes et légendes</string>
+    <string name="pm_catalog">16 paquets / 1 920 mots</string>
+    <string name="pm_lightning">Éclair</string>
+    <string name="pm_classic">Classique</string>
+    <string name="pm_extra">Prolongation</string>
+    <string name="pm_kids">Enfants sans chrono</string>
+    <string name="pm_end_round">Terminer</string>
+    <string name="pm_taboo">Mots interdits</string>
+    <string name="pm_forbidden">Interdit</string>
+    <string name="pm_taboo_help">Faites deviner sans prononcer les deux mots en rouge.</string>
+    <string name="pm_party_music">Musique de fête</string>
+    <string name="pm_reduce_motion">Réduire les animations</string>
 </resources>

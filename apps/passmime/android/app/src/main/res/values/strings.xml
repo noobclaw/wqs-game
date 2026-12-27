@@ -45,7 +45,6 @@
     <string name="pm_once">Pay once.</string>
     <string name="pm_forever">Play forever.</string>
     <string name="pm_ads">Zero ads.</string>
-    <string name="pm_eight">8 decks / 960+ words</string>
     <string name="pm_unlimited">Unlimited custom decks</string>
     <string name="pm_dual">11 × 11 bilingual mode</string>
     <string name="pm_teams">Team scoreboard</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">Awaiting approval</string>
     <string name="pm_owned">Unlocked</string>
     <string name="pm_simple">Short clues only</string>
+    <string name="pm_history">History &amp; Landmarks</string>
+    <string name="pm_professions">Professions</string>
+    <string name="pm_inventions">Inventions</string>
+    <string name="pm_nature">Nature &amp; Weather</string>
+    <string name="pm_festivals">World Festivals</string>
+    <string name="pm_kitchen">Kitchen &amp; Cooking</string>
+    <string name="pm_school">School &amp; Campus</string>
+    <string name="pm_fantasy">Myths &amp; Fantasy</string>
+    <string name="pm_catalog">16 decks / 1,920 words</string>
+    <string name="pm_lightning">Lightning</string>
+    <string name="pm_classic">Classic</string>
+    <string name="pm_extra">Extra Time</string>
+    <string name="pm_kids">Kids Free Play</string>
+    <string name="pm_end_round">End round</string>
+    <string name="pm_taboo">Forbidden Words</string>
+    <string name="pm_forbidden">Don’t say</string>
+    <string name="pm_taboo_help">Give clues without saying either word in red.</string>
+    <string name="pm_party_music">Party Music</string>
+    <string name="pm_reduce_motion">Reduce Motion</string>
 </resources>

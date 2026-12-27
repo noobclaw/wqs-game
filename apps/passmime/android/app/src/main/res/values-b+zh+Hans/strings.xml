@@ -45,7 +45,6 @@
     <string name="pm_once">只需付一次。</string>
     <string name="pm_forever">永久畅玩。</string>
     <string name="pm_ads">零广告。</string>
-    <string name="pm_eight">8 套卡组 / 960+ 词条</string>
     <string name="pm_unlimited">不限数量的自定义卡组</string>
     <string name="pm_dual">11 × 11 双语同屏</string>
     <string name="pm_teams">团队计分板</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">等待批准</string>
     <string name="pm_owned">已解锁</string>
     <string name="pm_simple">只玩短词</string>
+    <string name="pm_history">历史与古迹</string>
+    <string name="pm_professions">百行百业</string>
+    <string name="pm_inventions">奇思妙想与发明</string>
+    <string name="pm_nature">自然奇观</string>
+    <string name="pm_festivals">环球节庆</string>
+    <string name="pm_kitchen">厨房百宝</string>
+    <string name="pm_school">校园时光</string>
+    <string name="pm_fantasy">奇幻传说</string>
+    <string name="pm_catalog">16 套卡包 / 1,920 题</string>
+    <string name="pm_lightning">极速闪电</string>
+    <string name="pm_classic">经典标准</string>
+    <string name="pm_extra">欢乐加时</string>
+    <string name="pm_kids">亲子自由玩</string>
+    <string name="pm_end_round">结束本局</string>
+    <string name="pm_taboo">禁忌词模式</string>
+    <string name="pm_forbidden">禁说</string>
+    <string name="pm_taboo_help">描述时不能说出两个红底词中的任何一个。</string>
+    <string name="pm_party_music">聚会音乐</string>
+    <string name="pm_reduce_motion">减少动态效果</string>
 </resources>

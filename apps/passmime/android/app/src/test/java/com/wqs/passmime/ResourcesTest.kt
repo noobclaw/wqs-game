@@ -20,15 +20,16 @@ class ResourcesTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     @Test fun languagePairsAndDecks() {
         val data = context.assets.open("decks.json").bufferedReader().use { Json.decodeFromString<Catalog>(it.readText()) }
-        assertEquals(8,data.decks.size)
+        assertEquals(16,data.decks.size)
         assertEquals(listOf("animals","food","sports"),data.decks.filter { it.free }.map { it.id })
         assertEquals(11,languages.size)
-        assertEquals(74,labels.size)
+        assertEquals(92,labels.size)
         for(lang in languages) {
             val l = context.translated(lang)
             assertEquals(0,labels.keys.count { l(it).isBlank() })
             for(d in data.decks) {
                 assertEquals(120,d.words.map { it.getValue(lang) }.distinct().size)
+                assertEquals(120,d.cards(lang,"",false,true).count { it.taboo.size == 2 })
                 for (second in languages) assertEquals(0,d.cards(lang,second,false).count { it.subtitle.isBlank() })
             }
         }

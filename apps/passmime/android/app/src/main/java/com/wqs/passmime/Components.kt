@@ -10,6 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
@@ -27,7 +29,8 @@ val Cream = Color(0xffFBF7F0)
 val Espresso = Color(0xff1B1917)
 val White = Color.White
 val Panel = Color(0xff302d29)
-val glows = listOf(0xffffe7bd,0xffffe0ce,0xffffdac8,0xffe2defc,0xffeddcff,0xffd6edfe,0xffffeac2,0xffd4f1f8).map { Color(it) }
+val glows = listOf(0xffffe7bd,0xffffe0ce,0xffffdac8,0xffe2defc,0xffeddcff,0xffd6edfe,0xffffeac2,0xffd4f1f8,
+    0xffffeec9,0xffbdf6ef,0xffffefb5,0xffc7edff,0xffffdbca,0xffffdadc,0xffd8e0ff,0xffecd6ff).map { Color(it) }
 val LocalLabels = staticCompositionLocalOf<(String)->String> { error("Missing language") }
 @Composable fun l(key:String) = LocalLabels.current(key)
 
@@ -84,7 +87,7 @@ val LocalLabels = staticCompositionLocalOf<(String)->String> { error("Missing la
     }
 }
 @Composable fun Hub.SwitchLine(key:String, image:ImageVector, value:Boolean, set:(Boolean)->Unit) {
-    Line(l(key),image,Green) { Switch(value,onCheckedChange={ set(it); persist() }) }
+    Line(l(key),image,Green) { Switch(value,onCheckedChange={ set(it); persist() },modifier=Modifier.testTag(key)) }
 }
 @Composable fun Hub.Language(secondary:Boolean=false) {
     var expanded by remember { mutableStateOf(false) }
@@ -126,7 +129,7 @@ val LocalLabels = staticCompositionLocalOf<(String)->String> { error("Missing la
             }
             val subtitle = if (pro && second!="") second else if (lang=="zh-Hans") "en" else "zh-Hans"
             val sub = remember(subtitle) { activity.translated(subtitle) }
-            repeat(4) { row ->
+            repeat(decks.size / 2) { row ->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     repeat(2) { col ->
                         val index = 2*row+col
@@ -158,9 +161,22 @@ val LocalLabels = staticCompositionLocalOf<(String)->String> { error("Missing la
                 Line(l("best")+" · "+record.good,Icons.Default.Share,Green,{ previous=Page.HOME;score=record;page=Page.SHARE })
             }
         }
+        RoundPicker()
         Primary(l("quick"),tag="quick") { deck=decks.first();custom=null;teams=0;start() }
     }
 }
 private fun Modifier.drawGlow(color:Color) = drawBehind {
     drawRect(Brush.radialGradient(listOf(color,Color.Transparent),center=androidx.compose.ui.geometry.Offset(size.width/2,40.dp.toPx()),radius=78.dp.toPx()))
+}
+
+@Composable fun Hub.RoundPicker() {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        roundDurations.forEach { seconds ->
+            val label = Score(duration=seconds).mode(LocalLabels.current)
+            FilterChip(duration == seconds,{ duration = seconds; persist() },{
+                Text(if (seconds == 0) "∞" else seconds.toString(),
+                    Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
+            },Modifier.weight(1f).semantics { contentDescription = label }.testTag("duration-$seconds"))
+        }
+    }
 }

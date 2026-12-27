@@ -11,15 +11,16 @@ extension Hub {
     if !again || !pro { board = TeamScoreboard(teamCount) }
     let cards =
       custom?.words.map { Card($0) }
-      ?? deck.cards(lang, pro ? second : "", simple: family && simple)
+      ?? deck.cards(lang, pro ? second : "", simple: family && simple, taboo: taboo)
     engine = GameEngine(cards, duration: duration, seed: .random(in: 0...UInt32.max))
     flash = nil
     engine.start()
     go(.game)
-    play("tick")
+    if !engine.untimed { play("tick") }
   }
   func monitor() {
     fx.stop()
+    fx.party(scene == .active && partyMusic && route == .game && engine.phase == .active)
     let training = route == .tutorial && practice.step == 2
     if scene == .active && (training || (route == .game && engine.phase == .active && tilt)) {
       fx.listen(sensitivity) { answer($0) }
@@ -30,6 +31,7 @@ extension Hub {
     if route == .tutorial && practice.step == 2 {
       practice.tryMove(outcome)
     } else if route == .game && engine.phase == .active {
+      outgoing = engine.current
       engine.answer(outcome)
     } else {
       return
@@ -39,11 +41,11 @@ extension Hub {
     play(outcome == .correct ? "win" : "skip")
   }
   func finish() {
-    play("bell")
+    play(engine.highScore ? "fanfare" : "bell")
     let name = board.totals.isEmpty ? player : l("team") + " \(board.turn+1)"
     score = Score(
       deck: art, title: custom?.name ?? "", name: name, good: engine.correctCount,
-      passed: engine.passCount, duration: duration)
+      passed: engine.passCount, duration: duration, taboo: taboo && custom == nil)
     board.record(score.good)
     rounds += 1
     if score.good > ((try? JSONDecoder().decode(Score.self, from: best))?.good ?? -1) {
@@ -85,31 +87,51 @@ extension Hub {
       engine.pause()
     } label: {
       HStack {
-        ZStack {
-          Circle().stroke(Color.amber.opacity(0.18), lineWidth: 4)
-          Circle().trim(from: 0, to: CGFloat(engine.remaining) / CGFloat(duration))
-            .stroke(Color.coral, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(
-              .degrees(-90))
-          Text(String(format: "%d:%02d", engine.remaining / 60, engine.remaining % 60)).font(
-            rounded(13))
-        }.frame(width: 40, height: 40)
+        if engine.untimed {
+          Image(systemName: "infinity").frame(width: 40, height: 40)
+        } else {
+          ZStack {
+            Circle().stroke(Color.amber.opacity(0.18), lineWidth: 4)
+            Circle().trim(from: 0, to: CGFloat(engine.remaining) / CGFloat(duration))
+              .stroke(Color.coral, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(
+                .degrees(-90))
+            Text(String(format: "%d:%02d", engine.remaining / 60, engine.remaining % 60)).font(
+              rounded(13))
+          }.frame(width: 40, height: 40)
+        }
         Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.emerald)
         Text("\(engine.correctCount)").font(rounded(21))
       }.padding(.vertical, 6).padding(.horizontal, 10).surface(26)
     }.accessibilityIdentifier("pause")
   }
   func clue(_ card: Card) -> some View {
-    VStack {
-      Text(card.word).font(rounded(76, .black)).lineLimit(2).minimumScaleFactor(0.25)
+    let rtl = lang == "ar"
+    return VStack(spacing: 5) {
+      Text(card.word).font(rounded(76, .black)).lineLimit(2).minimumScaleFactor(0.18)
+        .frame(maxWidth: .infinity, alignment: rtl ? .leading : .center)
       if !card.subtitle.isEmpty {
-        Text(card.subtitle).font(rounded(32, .semibold)).lineLimit(2).minimumScaleFactor(0.4)
+        Text(card.subtitle).font(rounded(32, .semibold)).lineLimit(2).minimumScaleFactor(0.35)
           .foregroundStyle(.secondary)
       }
-    }.multilineTextAlignment(.center).padding(.horizontal, 72)
+      if card.taboo.count == 2 {
+        HStack(spacing: 10) {
+          ForEach(card.taboo, id: \.self) { word in
+            Text(l("forbidden") + " · " + word).font(rounded(21))
+              .lineLimit(2).minimumScaleFactor(0.5)
+              .frame(maxWidth: .infinity, minHeight: 32, alignment: rtl ? .leading : .center)
+              .padding(.horizontal, 12).padding(.vertical, 4).foregroundStyle(.white)
+              .background(Color(0xbd263e), in: RoundedRectangle(cornerRadius: 14))
+          }
+        }.layoutPriority(1).accessibilityElement(children: .combine).accessibilityIdentifier("forbidden")
+      }
+    }.multilineTextAlignment(rtl ? .leading : .center).padding(.horizontal, 72)
+  }
+  var endButton: some View {
+    Button(l("end_round")) { engine.endFreePlay() }
+      .padding(.horizontal, 16).frame(minHeight: 44).surface(22).accessibilityIdentifier("end-round")
   }
   var game: some View {
     ZStack {
-      if let flash { (flash == .correct ? Color.emerald : Color.amber).ignoresSafeArea() }
       switch engine.phase {
       case .countdown(let n):
         VStack {
@@ -117,23 +139,39 @@ extension Hub {
           Text("\(n)").font(rounded(100, .black)).foregroundStyle(Color.coral)
         }
       case .active:
-        if let current = engine.current { clue(current).padding(.top, 36).allowsHitTesting(false) }
+        if animate && engine.lastTen { Heartbeat().id(engine.remaining) }
+        if let current = engine.current {
+          ZStack {
+            if animate && flash == .passed, let outgoing {
+              TurnCard(old: clue(outgoing), new: clue(current)).id(flashID)
+            } else if animate && flash == .correct {
+              BounceCard(content: clue(current)).id(flashID)
+            } else {
+              clue(current)
+            }
+          }.padding(.top, 65).padding(.bottom, 5).allowsHitTesting(false)
+        }
+        if animate && flash == .correct { PartyShower(stars: false).id(flashID) }
         zones
         VStack {
-          clock
+          HStack {
+            clock
+            if engine.untimed { endButton }
+          }
           Spacer()
         }.padding(.top, 8)
       case .paused:
         VStack(spacing: 22) {
           Text(l("paused")).font(rounded(32))
           cta(l("resume")) { engine.resume() }.accessibilityIdentifier("resume")
+          if engine.untimed { endButton }
           Button(l("home")) { go(.home) }
         }.frame(maxWidth: 330)
       default: EmptyView()
       }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).persistentSystemOverlays(.hidden)
       .task(id: engine.phase == .paused) {
-        guard engine.phase != .paused else { return }
+        guard !engine.untimed, engine.phase != .paused else { return }
         var deadline = ContinuousClock.now
         while !Task.isCancelled && route == .game {
           deadline += .seconds(1)
@@ -144,6 +182,7 @@ extension Hub {
           }
           engine.tick()
           if case .countdown = engine.phase { play("tick") }
+          if engine.lastTen { play("tick") }
         }
       }
   }
@@ -172,8 +211,9 @@ extension Hub {
       HStack {
         Text(custom?.name ?? l(deck.id))
         Spacer()
-        Text("\(duration) " + l("seconds")).foregroundStyle(.secondary)
-      }.padding(.horizontal, 6)
+        if score.taboo == true { Text(l("taboo")).padding(7).background(Color.red.opacity(0.15), in: Capsule()) }
+        Text(score.mode(lang)).padding(7).background(Color.amber.opacity(0.18), in: Capsule())
+      }.font(rounded(14)).lineLimit(2).minimumScaleFactor(0.6)
       ScrollView {
         LazyVStack {
           ForEach(engine.results.indices, id: \.self) { i in
@@ -191,7 +231,7 @@ extension Hub {
           }
         }.padding()
       }.surface()
-      cta(l("again"), "arrow.clockwise") { start(again: true) }
+      cta(l("again"), "arrow.clockwise") { start(again: true) }.accessibilityIdentifier("again")
       Button {
         preview = score
         previous = .summary
@@ -201,6 +241,7 @@ extension Hub {
           minHeight: 44)
       }
     }.padding(.horizontal, 18)
+      .overlay { if animate && engine.highScore { PartyShower(stars: true) } }
   }
   var sharingView: some View {
     let card = ResultCard(score: preview, lang: lang, hide: hide)

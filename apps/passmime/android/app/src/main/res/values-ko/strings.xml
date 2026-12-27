@@ -45,7 +45,6 @@
     <string name="pm_once">한 번 결제로</string>
     <string name="pm_forever">평생 즐기세요.</string>
     <string name="pm_ads">광고 없이.</string>
-    <string name="pm_eight">덱 8개 / 단어 960개 이상</string>
     <string name="pm_unlimited">무제한 맞춤 덱</string>
     <string name="pm_dual">11 × 11 이중 언어 모드</string>
     <string name="pm_teams">팀 점수판</string>
@@ -73,4 +72,23 @@
     <string name="pm_pending">승인 대기 중</string>
     <string name="pm_owned">잠금 해제됨</string>
     <string name="pm_simple">짧은 단어만</string>
+    <string name="pm_history">역사와 명소</string>
+    <string name="pm_professions">다양한 직업</string>
+    <string name="pm_inventions">아이디어와 발명</string>
+    <string name="pm_nature">자연과 날씨</string>
+    <string name="pm_festivals">세계의 축제</string>
+    <string name="pm_kitchen">주방과 요리</string>
+    <string name="pm_school">학교생활</string>
+    <string name="pm_fantasy">신화와 판타지</string>
+    <string name="pm_catalog">덱 16개 / 문제 1,920개</string>
+    <string name="pm_lightning">번개 모드</string>
+    <string name="pm_classic">클래식</string>
+    <string name="pm_extra">연장전</string>
+    <string name="pm_kids">시간 제한 없이 놀기</string>
+    <string name="pm_end_round">라운드 종료</string>
+    <string name="pm_taboo">금지어 모드</string>
+    <string name="pm_forbidden">금지</string>
+    <string name="pm_taboo_help">빨간색으로 표시된 두 단어를 쓰지 않고 설명하세요.</string>
+    <string name="pm_party_music">파티 음악</string>
+    <string name="pm_reduce_motion">동작 줄이기</string>
 </resources>

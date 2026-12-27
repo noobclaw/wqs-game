@@ -7,6 +7,10 @@ import java.nio.file.StandardCopyOption
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.abs
 
 const val PRODUCT = "com.wqs.passmime.full_unlock"
@@ -14,12 +18,24 @@ val languages = listOf("en","zh-Hans","zh-Hant","ja","ko","de","fr","es","pt-BR"
 val nativeNames = listOf("English","简体中文","繁體中文","日本語","한국어","Deutsch","Français","Español","Português (Brasil)","Italiano","العربية")
 
 @Serializable data class Catalog(val schemaVersion: Int, val decks: List<Deck>)
-@Serializable data class Deck(val id: String, val free: Boolean, val words: List<Map<String,String>>) {
-    fun cards(lang: String, second: String, simple: Boolean) =
-        words.map { Card(it.getValue(lang),it[second].orEmpty()) }
-            .filterNot { simple && " · " in it.word }
+@Serializable data class Deck(val id: String, val free: Boolean, val words: List<JsonObject>) {
+    fun cards(lang: String, second: String, simple: Boolean, taboo: Boolean = false) =
+        words.mapNotNull { row ->
+            val text = row[lang]?.jsonPrimitive?.content ?: return@mapNotNull null
+            if (simple && " · " in text) return@mapNotNull null
+            val forbidden = if (taboo) row["taboo"]?.jsonObject?.get(lang)?.jsonArray
+                ?.map { it.jsonPrimitive.content }.orEmpty() else emptyList()
+            Card(text, row[second]?.jsonPrimitive?.content.orEmpty(), forbidden)
+        }
 }
-data class Card(val word: String, val subtitle: String = "")
+data class Card(val word: String, val subtitle: String = "", val taboo: List<String> = emptyList())
+val roundDurations = listOf(30, 60, 90, 0)
+fun modeKey(seconds: Int) = when (seconds) {
+    0 -> "kids"
+    30 -> "lightning"
+    90 -> "extra"
+    else -> "classic"
+}
 enum class Phase { IDLE, COUNTDOWN, ACTIVE, PAUSED, SUMMARY }
 enum class Outcome { CORRECT, PASSED }
 data class Answer(val card: Card, val outcome: Outcome)
@@ -36,7 +52,11 @@ class GameEngine(cards: List<Card>, duration: Int, private var seed: Int) {
     var countdown = 3
         private set
     val current get() = order.getOrNull(cursor)
-    val correctCount get() = answers.count { it.outcome == Outcome.CORRECT }
+    var correctCount = 0
+        private set
+    val untimed = duration == 0
+    val lastTen get() = phase == Phase.ACTIVE && remaining in 1..10
+    val highScore get() = correctCount >= 8
     val passCount get() = answers.size - correctCount
 
     init { shuffle() }
@@ -48,12 +68,16 @@ class GameEngine(cards: List<Card>, duration: Int, private var seed: Int) {
         }
     }
     fun start() {
-        if (phase == Phase.IDLE && order.isNotEmpty() && remaining > 0) phase = Phase.COUNTDOWN
+        if (phase != Phase.IDLE || order.isEmpty() || (!untimed && remaining == 0)) return
+        phase = if (untimed) Phase.ACTIVE else Phase.COUNTDOWN
+    }
+    fun endFreePlay() {
+        if (untimed && (phase == Phase.ACTIVE || phase == Phase.PAUSED)) phase = Phase.SUMMARY
     }
     fun tick() {
         when (phase) {
             Phase.COUNTDOWN -> if (--countdown == 0) phase = Phase.ACTIVE
-            Phase.ACTIVE -> if (--remaining == 0) phase = Phase.SUMMARY
+            Phase.ACTIVE -> if (!untimed && --remaining == 0) phase = Phase.SUMMARY
             else -> Unit
         }
     }
@@ -67,6 +91,7 @@ class GameEngine(cards: List<Card>, duration: Int, private var seed: Int) {
     fun answer(outcome: Outcome) {
         if (phase != Phase.ACTIVE) return
         val card = current ?: return
+        if (outcome == Outcome.CORRECT) correctCount++
         answers.add(Answer(card,outcome))
         if (++cursor == order.size) {
             cursor = 0

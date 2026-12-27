@@ -10,22 +10,54 @@ struct Catalog: Decodable {
   let schemaVersion: Int
   let decks: [Deck]
 }
+struct Prompt: Decodable {
+  private let answers: [String: String]
+  let taboo: [String: [String]]
+  subscript(_ lang: String) -> String? { answers[lang] }
+
+  private struct Key: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+  }
+  init(from decoder: Decoder) throws {
+    let fields = try decoder.container(keyedBy: Key.self)
+    var words = [String: String]()
+    for key in fields.allKeys where key.stringValue != "taboo" {
+      words[key.stringValue] = try fields.decode(String.self, forKey: key)
+    }
+    answers = words
+    taboo = try fields.decodeIfPresent([String: [String]].self, forKey: Key(stringValue: "taboo")) ?? [:]
+  }
+}
 struct Deck: Decodable {
   let id: String
   let free: Bool
-  let words: [[String: String]]
-  func cards(_ primary: String, _ secondary: String, simple: Bool) -> [Card] {
+  let words: [Prompt]
+  func cards(_ primary: String, _ secondary: String, simple: Bool, taboo: Bool = false) -> [Card] {
     words.compactMap { row in
       guard let text = row[primary], !simple || !text.contains(" · ") else { return nil }
-      return Card(text, row[secondary] ?? "")
+      return Card(text, row[secondary] ?? "", taboo: taboo ? row.taboo[primary] ?? [] : [])
     }
   }
 }
 struct Card: Equatable {
   let word, subtitle: String
-  init(_ word: String, _ subtitle: String = "") {
+  let taboo: [String]
+  init(_ word: String, _ subtitle: String = "", taboo: [String] = []) {
     self.word = word
     self.subtitle = subtitle
+    self.taboo = taboo
+  }
+}
+let roundDurations = [30, 60, 90, 0]
+func modeKey(_ seconds: Int) -> String {
+  switch seconds {
+  case 0: return "kids"
+  case 30: return "lightning"
+  case 90: return "extra"
+  default: return "classic"
   }
 }
 enum Phase: Equatable {
@@ -49,11 +81,15 @@ struct GameEngine {
   private var seed: UInt32
   private var beforePause = Phase.idle
   var current: Card? { order.isEmpty ? nil : order[cursor] }
-  var correctCount: Int { results.filter { $0.outcome == .correct }.count }
+  private(set) var correctCount = 0
+  let untimed: Bool
+  var lastTen: Bool { phase == .active && (1...10).contains(remaining) }
+  var highScore: Bool { correctCount >= 8 }
   var passCount: Int { results.count - correctCount }
 
   init(_ cards: [Card], duration: Int, seed: UInt32) {
     order = cards.filter { !$0.word.isEmpty }
+    untimed = duration == 0
     remaining = max(0, duration)
     self.seed = seed
     shuffle()
@@ -66,13 +102,16 @@ struct GameEngine {
     }
   }
   mutating func start() {
-    guard phase == .idle, !order.isEmpty, remaining > 0 else { return }
-    phase = .countdown(3)
+    guard phase == .idle, !order.isEmpty, untimed || remaining > 0 else { return }
+    phase = untimed ? .active : .countdown(3)
+  }
+  mutating func endFreePlay() {
+    if untimed && (phase == .active || phase == .paused) { phase = .summary }
   }
   mutating func tick() {
     switch phase {
     case .countdown(let n): phase = n == 1 ? .active : .countdown(n - 1)
-    case .active:
+    case .active where !untimed:
       remaining -= 1
       if remaining == 0 { phase = .summary }
     default: break
@@ -89,6 +128,7 @@ struct GameEngine {
   mutating func resume() { if phase == .paused { phase = beforePause } }
   mutating func answer(_ outcome: Outcome) {
     guard phase == .active, let card = current else { return }
+    if outcome == .correct { correctCount += 1 }
     results.append(Answer(card: card, outcome: outcome))
     cursor += 1
     if cursor == order.count {

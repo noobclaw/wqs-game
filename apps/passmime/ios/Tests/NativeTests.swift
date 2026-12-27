@@ -54,7 +54,7 @@
             from: Data(
               contentsOf: URL(fileURLWithPath: path).appendingPathComponent("Localizable.strings")),
             format: nil) as? [String: String]
-        XCTAssertEqual(dict?.count, 74)
+        XCTAssertEqual(dict?.count, 92)
       }
     }
   }
