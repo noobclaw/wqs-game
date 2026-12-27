@@ -15,20 +15,7 @@ jobs:
       - name: Validate SandDrift sources and workflows
         if: hashFiles('apps/sanddrift/shared/validate_sanddrift.py') != ''
         shell: bash
-        run: |
-          set -euo pipefail
-          # The shared validator expects exactly two workflows. Check each
-          # release workflow alongside CI without changing the checkout.
-          root=$(mktemp -d)
-          mkdir -p "$root/apps" "$root/.github/workflows"
-          cp -R apps/sanddrift "$root/apps/"
-          cp .github/workflows/sanddrift-ci.yml "$root/.github/workflows/"
-          for workflow in .github/workflows/sanddrift-*.yml; do
-            if [[ "$workflow" == .github/workflows/sanddrift-ci.yml ]]; then continue; fi
-            cp "$workflow" "$root/$workflow"
-            python3 "$root/apps/sanddrift/shared/validate_sanddrift.py"
-            rm "$root/$workflow"
-          done
+        run: python3 apps/sanddrift/shared/validate_sanddrift.py
 
       - uses: actions/setup-java@v5
         with:
