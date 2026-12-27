@@ -22,7 +22,7 @@ export function card(canvas,snapshot,palette,text,score,name){
   const v=grid[i]
   if(!v)continue
   const x=i%96*11.25,y=1000-(144-Math.floor(i/96))*scale
-  c.fillStyle=v===6?'#6c7071':palette[v+2];c.fillRect(x,y,12,scale+1)
+  c.fillStyle=v===6?'#6c7071':v>6?'#9bdff8':palette[v+2];c.fillRect(x,y,12,scale+1)
   c.fillStyle='rgba(0,0,0,'+(tone[i]/1800)+')';c.fillRect(x,y,12,scale+1)
  }
  c.fillStyle='#efe9dd';c.fillRect(0,1000,1080,350)

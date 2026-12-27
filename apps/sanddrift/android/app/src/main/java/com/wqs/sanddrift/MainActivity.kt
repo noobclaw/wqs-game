@@ -94,6 +94,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        store.request("sync")
         web.evaluateJavascript("window.sandActive?.(true)", null)
     }
     override fun onDestroy() {

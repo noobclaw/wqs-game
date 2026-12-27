@@ -1,5 +1,10 @@
 // game-playtest-qa real-input driver. The localhost response alone exposes the observer.
-import {chromium} from 'playwright'
+import {solutions} from './solutions.mjs'
+const playwright=await import('playwright').catch(e=>{
+ if(e.code!=='ERR_MODULE_NOT_FOUND')throw e
+ return null
+})
+const {chromium}=playwright??await import('./chrome.mjs')
 import {createServer} from 'node:http'
 import {readFile,mkdir,writeFile,stat} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
@@ -12,9 +17,31 @@ const out=join(root,'test-results',String(Date.now()))
 const flag=k=>process.argv.includes('--'+k)
 const video=flag('video')
 await mkdir(out,{recursive:true})
+// The local test server supplies a receipt only in response to a Restore click.
+// Production app code and all game input paths are shared with the native build.
 const observer=`
+let shared=false
+const frames=[]
+let previous=0
+function measure(now){
+ if(screen==='game'&&g.phase!=='idle'&&previous)frames.push(now-previous)
+ previous=now
+ requestAnimationFrame(measure)
+}
+requestAnimationFrame(measure)
+window.SandDrift={send(action,data){
+ if(action==='share')shared=data.startsWith('iVBORw0KGgo')&&data.length>5000
+ if(action==='restore')window.sandStore({product:'com.wqs.sanddrift.full_unlock',verified:true})
+ if(action==='price')window.sandStore({error:'offline'})
+}}
 window.render_game_to_text=()=>JSON.stringify({
-  screen,dialog,language:s.language,lesson,pro:s.isPro,moves:g?.moves,grains:g?.grains,
+  screen,dialog,shared,days:s.dailyDone.length,audio:window.audioState(),
+  frameCount:frames.length,frameTime:frames.reduce((a,b)=>a+b,0),
+  stream:g?.phase==='fall'&&g.grid.subarray(79*96,89*96).some(c=>c>0&&c<6),
+  converted:g?.phase==='fall'&&g.grid.subarray(50*96,105*96).some(c=>c===g.level?.color),
+  language:s.language,lesson,pro:s.isPro,moves:g?.moves,grains:g?.grains,
+  energy:g?.energy,combo:g?.combo,level:g?.level?.id,clears:g?.clears,
+  track:s.track,music:s.music,sound:s.sound,colorblind:s.colorblind,gallery:s.gallery.length,
   phase:g?.phase,undo:g?.undoRemaining,score:g?.score,slots:g?.tray,grid:g?.grid.join('')
 })`
 const server=createServer(async(req,res)=>{
@@ -25,12 +52,13 @@ const server=createServer(async(req,res)=>{
   if(!mime||!file.startsWith(root)||file.includes(sep+'tests'+sep))throw Error()
   const body=await readFile(file)
   res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-store'})
-  res.end(path==='/app.js'?body+'\n'+observer:body)
+  if(path==='/engine/audio.js')res.end(body+'\nwindow.audioState=()=>ctx?.state')
+  else res.end(path==='/app.js'?body+'\n'+observer:body)
  }catch{res.writeHead(404);res.end()}
 })
 await new Promise((ok,fail)=>server.on('error',fail).listen(0,'127.0.0.1',ok))
 const url='http://127.0.0.1:'+server.address().port
-const report={sha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),errors:[],shots:[],checks:[]}
+const report={driver:playwright?'Playwright':'Chrome CDP',store:'local restore fixture',sha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),errors:[],shots:[],checks:[]}
 let browser,context,page,step
 const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
 const click=async id=>{
@@ -70,13 +98,13 @@ async function capture(name){
  assert.deepEqual(report.errors,[])
  report.shots.push({name,...stats})
 }
-async function drag(valid=true){
+async function drag(valid=true,move=48){
  step='drag'
- const slot=await page.locator('#slot-0').boundingBox(),well=await page.locator('#board').boundingBox()
+ const slot=await page.locator('#slot-'+Math.floor(move/100)).boundingBox(),well=await page.locator('#board').boundingBox()
  assert.ok(slot.height>=64&&slot.width>=64)
  await page.mouse.move(slot.x+slot.width/2,slot.y+slot.height/2)
  await page.mouse.down()
- await page.mouse.move(valid?well.x+well.width/2:3,well.y+well.height*.4,{steps:18})
+ await page.mouse.move(valid?well.x+well.width*(move%100)/96:3,well.y+well.height*.4,{steps:18})
  await page.mouse.up()
 }
 try{
@@ -114,13 +142,13 @@ try{
  assert.equal(await page.locator('.slot .piece').count(),3)
  assert.match(await page.locator('#board').evaluate(c=>getComputedStyle(c).backgroundColor),/239, 233, 221/)
  const before=await hash(),original=await state()
- await capture('02-gameplay-start')
+
  await drag(false);assert.equal((await state()).moves,0)
  await drag()
- await page.waitForTimeout(900)
+
  await wait({moves:1,phase:'idle',grains:256})
  assert.notEqual(await hash(),before)
- await capture('03-after-drop')
+
  await click('undo');await wait({moves:0,grains:0,undo:2})
  assert.deepEqual((await state()).slots,original.slots)
  assert.equal(await hash(),before)
@@ -132,13 +160,13 @@ try{
  assert.equal(await page.textContent('h1'),'設定')
  assert.equal((await state()).grid,live.grid)
  assert.equal(await page.locator('#languages button').count(),10)
- await capture('04-settings-ja')
+
  await click('unlock');await wait({dialog:'paywall',pro:false})
  assert.equal(await page.innerText('#retry'),'再試行')
  assert.match(await page.innerText('.error'),/ストアに接続できません/)
  await click('retry');assert.equal(await page.isVisible('#retry'),true)
- await capture('05-paywall')
- await click('close');await click('back');await wait({screen:'game',moves:1})
+ assert.equal(await page.innerText('#buy'),'永久に解除')
+ await click('close');await wait({dialog:''});await click('back');await wait({screen:'game',moves:1})
  assert.equal((await state()).grid,live.grid)
  for(let i=0;i<10;i++){
   await click('restart');await wait({moves:0,grains:0,undo:3})
@@ -155,14 +183,92 @@ try{
  for(const [width,height] of [[1280,720],[1024,600],[844,390]]){
   await page.setViewportSize({width,height})
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
-  for(const sel of ['#board','#tray','#slot-2','#undo']){
+  for(const sel of ['#board','#tray','#slot-2','#undo','#tools','#magnet','#leveler','#vortex']){
    const b=await page.locator(sel).boundingBox()
    assert.ok(b!==null,JSON.stringify({sel,width,height,b}))
    assert.ok(b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1,JSON.stringify({sel,width,height,b}))
   }
  }
+ await page.setViewportSize(viewport)
+ await click('pause');await click('leave')
+ await click('chapters');await click('chapter-2');await wait({dialog:'paywall',pro:false})
+ await click('restore');await wait({dialog:'',pro:true})
+ await click('settings')
+ for(const language of ['en','zh-Hant','ko','de','fr','es','pt-BR','it','zh-Hans']){
+  await click('lang-'+language)
+  await wait({language})
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,language)
+ }
+ await click('track');await click('sound');await click('music');await click('colorblind')
+ await wait({language:'zh-Hans',audio:'suspended',music:false,track:1,sound:false,colorblind:true})
+ await click('music');await click('sound')
+ await wait({audio:'running',music:true,sound:true})
+ await capture('02-settings')
+ await click('back')
+ const openLevel=async id=>{
+  await click('chapters');await click('chapter-'+Math.ceil(id/20))
+  await click('level-'+id);await wait({level:id,phase:'idle',moves:0})
+ }
+ const leave=async()=>{await click('pause');await click('leave')}
+ await openLevel(52)
+ await capture('03-ice')
+ const moves=solutions[51]
+ for(let i=0;i<3;i++){
+  await drag(true,moves[i])
+  if(i<2)await wait({moves:i+1,phase:'idle'})
+ }
+ await wait({combo:4,phase:'clear'})
+ await capture('04-aurora')
+ await wait({phase:'idle',energy:100,clears:4})
+ await drag(true,48);await wait({moves:4,phase:'idle',grains:256})
+ await click('vortex');await wait({phase:'idle',energy:60})
+ assert.ok((await state()).grains<256)
+ await capture('05-vortex')
+ await click('undo');await wait({energy:100,grains:256,phase:'idle'})
+ await click('leveler');await wait({energy:60,grains:256,phase:'idle'})
+ await click('undo');await wait({energy:100,grains:256})
+ for(const [i,move] of [148,48].entries()){
+  await drag(true,move);await wait({moves:5+i,phase:'idle'})
+ }
+ const beforeMagnet=await state()
+ await click('magnet');await wait({energy:60,grains:768,phase:'idle'})
+ assert.notEqual((await state()).grid,beforeMagnet.grid)
+ await click('undo');await wait({moves:6,energy:100})
+ assert.equal((await state()).grid,beforeMagnet.grid)
+ for(let i=5;i>=3;i--){await click('undo');await wait({moves:i})}
+ await wait({moves:3,energy:100,grains:0})
+ for(let i=3;i<moves.length;i++){
+  await drag(true,moves[i])
+  if(i<moves.length-1)await wait({moves:i+1,phase:'idle'})
+ }
+ await wait({screen:'summary',gallery:3})
+ await click('gallery');await wait({screen:'collection'})
+ await capture('06-gallery')
+ await click('art-8');await wait({dialog:'artView'})
+ assert.deepEqual(await page.locator('#card').evaluate(c=>[c.width,c.height]),[1080,1350])
+ await click('share');await wait({shared:true})
+ await click('close');await click('leave')
+ await openLevel(72);await drag(true,45);await wait({moves:1,phase:'fall',stream:true})
+ await capture('07-gates')
+ await leave();await openLevel(96);await drag(true,49);await wait({moves:1,phase:'fall',converted:true})
+ await capture('08-prisms')
+ await leave();await click('daily');await wait({dialog:'archive'})
+ assert.equal(await page.locator('#archive .panel').count(),30)
+ const day=await page.evaluate(()=>document.querySelector('#archive .panel').id)
+ await click(day);await wait({screen:'game',moves:0})
+ const sequence=solutions[(await state()).level-1]
+ for(const [i,move] of sequence.entries()){
+  await drag(true,move)
+  if(i+1<sequence.length)await wait({moves:i+1,phase:'idle'})
+ }
+ await wait({screen:'summary',days:1})
+ const {frameCount,frameTime,gallery}=await state()
+ report.activeFrames=frameCount
+ report.meanFPS=Math.round(frameCount*10000/frameTime)/10
+ assert.ok(frameCount>100&&frameTime>0)
+ await page.reload();await wait({gallery,days:1,pro:true,track:1,music:true,colorblind:true})
  assert.deepEqual(report.errors,[])
- assert.equal(report.shots.length,5)
+ assert.equal(report.shots.length,8)
  await context.close()
  if(video){
   const path=await page.video().path()
@@ -171,11 +277,11 @@ try{
  report.passed=true
  console.log('PASS',out,report.shots)
 }catch(e){
- report.failedStep=step;report.failure=String(e)
+ console.error(step,report.errors);report.failedStep=step;report.failure=String(e)
  if(page&&!page.isClosed())await page.screenshot({path:join(out,'_failure.png')}).catch(()=>{})
  throw e
 }finally{
- await browser?.close()
  server.close()
+ await browser?.close()
  await writeFile(join(out,'report.json'),JSON.stringify(report,null,2))
 }

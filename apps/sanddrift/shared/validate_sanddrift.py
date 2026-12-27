@@ -30,18 +30,35 @@ import assert from 'node:assert/strict'
 import {locales,names} from './engine/i18n.js'
 import {levels} from './engine/levels.js'
 import {shapes} from './engine/sandEngine.js'
+import {scenes} from './engine/gallery.js'
+import {hasLevel} from './engine/storage.js'
 import {palettes} from './engine/paint.js'
 const ids='en zh-Hans zh-Hant ja ko de fr es pt-BR it'.split(' ')
 assert.deepEqual(Object.keys(locales),ids)
 assert.deepEqual(Object.keys(names),ids)
-assert.deepEqual(Object.keys(locales.en),'play best undo puzzle palette calm score goal moves restart home settings language privacy sound haptic tutorial restore pro more unlimited colors once buy offline retry pick fall connect skip done again share name record bridges chain won lost back daily themes none pending'.split(' '))
+assert.deepEqual(Object.keys(locales.en),'play best undo puzzle palette calm score goal moves restart home settings language privacy sound haptic tutorial restore pro more unlimited colors once buy offline retry pick fall connect skip done again share name record bridges chain won lost back daily themes none pending music track coast wind reduced colorblind magnet vortex leveler gallery streak chains dunes barriers ice gates prisms energy aurora next theme0 theme1 theme2 theme3 theme4 hint1 hint2 hint3 hint4 hint5 tactics'.split(' '))
 for (const dict of Object.values(locales)){
  assert.deepEqual(Object.keys(dict).sort(),Object.keys(locales.en).sort())
  for (const str of Object.values(dict))assert.ok(str.trim()&&!/TODO|TBD|placeholder/i.test(str))
 }
-assert.equal(levels.length,60)
+assert.equal(scenes.length,10)
+assert.equal(levels.length,100)
+assert.equal(new Set(levels.map(({id,...l})=>JSON.stringify(l))).size,100)
+for(const [id,dict] of Object.entries(locales)){
+ assert.ok(dict.more.includes('80'),id)
+ for(const key of ['music','colorblind','gallery','hint1','hint2','hint3','hint4','hint5','tactics']){
+  if(id!=='en')assert.notEqual(dict[key],locales.en[key],id+' '+key)
+ }
+}
 for(const [i,l] of levels.entries()){
- assert.deepEqual([l.id,l.chapter,l.free,l.width,l.height],[i+1,1+Math.floor(i/12),i<12,96,144])
+ assert.deepEqual([l.id,l.chapter,l.free,l.width,l.height],[i+1,1+Math.floor(i/20),i<20,96,144])
+ assert.equal(hasLevel({isPro:false},l.id),l.free)
+ assert.equal(hasLevel({isPro:true},l.id),true)
+ if(l.chapter===2||l.chapter===4)assert.ok(l.stones.some(([x,y])=>y<100))
+ for(const [x,y,w,h,c] of l.ice??[])assert.ok(x>=0&&y>=16&&w>0&&h>0&&x+w<=96&&y+h<=144&&c===l.color)
+ for(const [x,y,r,c] of l.prisms??[])assert.ok(r>0&&x>=r&&x+r<96&&y>=16+r&&y+r<144&&c>=1&&c<=5)
+ if(l.chapter===3)assert.ok(l.ice.length)
+ if(l.chapter===5)assert.ok(l.prisms.length)
  assert.ok(l.queue.length>=3&&l.queue.every(p=>shapes[p[0]]&&/^[A-Z][1-5]$/.test(p)))
  assert.ok(l.targetBridges>=1&&l.stones.length&&l.surface>=16&&l.surface<144)
  assert.ok(l.left>=0&&l.left<l.right&&l.right<=96)
@@ -75,6 +92,13 @@ def check_native():
     project = (ROOT/'ios/project.yml').read_text()
     require('DEVELOPMENT_TEAM: 32LC7XDUPD' in project and 'PRODUCT_BUNDLE_IDENTIFIER: com.wqs.sanddrift\n' in project,'iOS identity')
     require('applicationId = "com.wqs.sanddrift"' in (ROOT/'android/app/build.gradle.kts').read_text(), 'Android identity')
+    gradle = (ROOT/'android/app/build.gradle.kts').read_text()
+    require('versionCode = 2' in gradle and 'versionName = "2.0"' in gradle, 'Android version')
+    require("MARKETING_VERSION: '2.0'" in project and "CURRENT_PROJECT_VERSION: '2'" in project, 'iOS version')
+    workflow = (ROOT.parents[1]/'.github/workflows/sanddrift-android-release.yml').read_text()
+    require(all('sanddrift-v2.0-release.'+ext in workflow for ext in ('aab','apk'))
+            and 'sanddrift-v1.' not in workflow, 'release names')
+    require(not re.search(r'\$[0-9]',(WEB/'app.js').read_text()),'hardcoded price')
     xml = ET.parse(MAIN/'AndroidManifest.xml')
     perms = [n.get('{http://schemas.android.com/apk/res/android}name') for n in xml.getroot() if n.tag.startswith('uses-permission')]
     require(perms==['com.android.vending.BILLING'],'Android permissions')
@@ -90,19 +114,17 @@ def check_native():
 
 
 def isolation():
-    forbidden = ['lau'+'ra','noob'+'claw','256'+'btc.com','5D7Q'+'94WC2A','googlemobile'+'ads',
+    forbidden = ['lau'+'ra','noob'+'claw','256'+'btc','sand'+'tris','tet'+'ris','up'+'geo','5D7Q'+'94WC2A','googlemobile'+'ads',
                  'google.android.gms.'+'ads','ad'+'mob','app'+'sflyer','adver'+'tisingid','fire'+'base',
                  'facebook'+'sdk','app'+'lovin','unity'+'ads','adjust'+'sdk','mix'+'panel','ad'+'_id']
     ignored = {'build','node_modules','test-results','.cache','.gradle','.swiftpm','tmp','.build','__pycache__'}
-    roots = [ROOT/d for d in ('web','shared','ios','android')]
     sources = list((ROOT.parents[1]/'.github/workflows').glob('sanddrift-*.yml'))
     require({p.name for p in sources} == {
         'sanddrift-ci.yml', 'sanddrift-testflight.yml', 'sanddrift-android-release.yml'
     }, 'Unexpected SandDrift workflow set')
-    for base in roots:
-        for parent,dirs,paths in os.walk(base):
-            dirs[:] = [d for d in dirs if d not in ignored]
-            sources.extend(Path(parent)/p for p in paths)
+    for parent,dirs,paths in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in ignored]
+        sources.extend(Path(parent)/p for p in paths)
     for path in sources:
         if path.suffix in {'.png','.jar','.pyc'}: continue
         content = path.read_text(errors='ignore').lower()
@@ -113,4 +135,4 @@ if __name__ == '__main__':
     check_web()
     check_native()
     isolation()
-    print('SandDrift OK • 10 locales • 60 puzzles • 5 palettes • identity, icons, permissions and both offline bundles')
+    print('SandDrift OK • 10 locales • 100 puzzles • 10 gallery cards • 5 palettes • identity, icons, permissions and both offline bundles')

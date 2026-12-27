@@ -18,7 +18,30 @@ function minerals(p){
  }
  return map
 }
-export function painter(canvas,p){
+// Repeating four-cell tiles keep the same marks visible on small grains.
+export function mark(c,x,y){
+ x&=15;y&=15
+ switch(c){
+  case 1:return (x+y)%9<2
+  case 2:return (x-8)**2+(y-8)**2<=9
+  case 3:return y%8<2
+  case 4:return Math.abs(x-8)+Math.abs(y-8)===5||Math.abs(x-8)+Math.abs(y-8)===6
+  case 5:return (Math.abs(x-8)<2&&Math.abs(y-8)<6)||(Math.abs(y-8)<2&&Math.abs(x-8)<6)
+ }
+}
+function crystal(ctx,x,y,r,color){
+ x*=4;y*=4;r*=4
+ ctx.save();ctx.translate(x,y)
+ ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath()
+ const facet=ctx.createLinearGradient(-r,-r,r,r)
+ facet.addColorStop(0,'#fff');facet.addColorStop(.46,color+'d8');facet.addColorStop(1,color+'55')
+ ctx.fillStyle=facet;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke()
+ ctx.strokeStyle='#fff9';ctx.lineWidth=1.4;ctx.scale(.86,.86);ctx.stroke()
+ ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r*.38,0);ctx.lineTo(0,r);ctx.lineTo(-r*.38,0);ctx.closePath()
+ ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.fillStyle='#ffffff42';ctx.fill();ctx.stroke()
+ ctx.restore()
+}
+export function painter(canvas,p,patterns=false){
  const ctx=canvas.getContext('2d'),image=ctx.createImageData(W*4,H*4)
  const pixels=new Uint32Array(image.data.buffer),lut=minerals(p)
  canvas.style.backgroundColor=p[2]
@@ -29,12 +52,34 @@ export function painter(canvas,p){
   for(let i=0;i<W*H;i++){
    const c=g.grid[i]
    if(!c)continue
-   const at=4*(i%W)+16*W*Math.floor(i/W),k=c*1024+g.tone[i]*4
-   for(let y=0;y<4;y++)for(let j=0;j<4;j++)
-    pixels[at+y*W*4+j]=lut[k+((g.tone[i]+y*7+j*3+y*j)&3)]
+   const X=4*(i%W),Y=4*Math.floor(i/W),at=X+4*W*Y
+   const mineral=c>STONE?c-STONE:c
+   const k=mineral*1024+(c===STONE?(i*17%256):g.tone[i])*4
+   for(let y=0;y<4;y++)for(let j=0;j<4;j++){
+    let v=lut[k+((g.tone[i]+y*7+j*3+y*j)&3)]
+    if(c===STONE){
+     if(y===0&&g.grid[i-W]!==STONE)v=0xffcadae4
+     if(y>=2&&g.grid[i+W]!==STONE)v=0xff384333
+    }
+    if(c>STONE&&y!==3)v=(X+Y)%32<12?0xffedd492:0xffffe2aa
+    if(patterns&&mark(mineral,X+j,Y+y))v=0xff2b2014
+    pixels[at+y*W*4+j]=v
+   }
   }
   ctx.putImageData(image,0,0)
   ctx.save()
+  for(const [x,y,r,c] of g.level?.prisms??[])crystal(ctx,x,y,r,p[c+2])
+  for(const [x,y,w,h,c] of g.level?.ice??[]){
+   if(g.grid[y*W+x]<=STONE)continue
+   ctx.save();ctx.translate(4*x,4*y)
+   ctx.strokeStyle='#3599c5';ctx.lineWidth=2;ctx.strokeRect(0,0,4*w,4*h)
+   ctx.strokeStyle='#ffffffde';ctx.lineWidth=1.6;ctx.beginPath()
+   for(let j=0;j<4*w;j+=31){
+    ctx.moveTo(j,0);ctx.lineTo(j+13,4*h);ctx.lineTo(j+27,2);ctx.lineTo(j+31,0)
+    ctx.moveTo(j+6,9);ctx.lineTo(j+21,7)
+   }
+   ctx.stroke();ctx.fillStyle=p[2+c];ctx.fillRect(0,4*h-4,4*w,3);ctx.restore()
+  }
   ctx.fillStyle='#1520265a'
   for(let y=130;y<560;y+=69)for(const a of [3,377])ctx.fillRect(a,y,4,12)
   ctx.strokeStyle='rgba(201,104,75,.45)';ctx.setLineDash([7,7]);ctx.lineWidth=1.5
@@ -46,18 +91,99 @@ export function painter(canvas,p){
   }
   if(g.wave){
    const {frame,groups}=g.wave,edge=Math.max(0,frame-13)*8
-   ctx.fillStyle=frame<14?(frame%6<3?'#fff7cb':'#ffd483'):'#ffdc77'
-   for(const group of groups)for(let j=0;j<group.length;j++){
-    const i=group[j],x=i%W,y=Math.floor(i/W)*4
-    if(x>=edge)ctx.fillRect(x*4,y,4,4)
-   }
-   ctx.globalCompositeOperation='lighter'
-   ctx.shadowBlur=9;ctx.shadowColor='#ffb143';ctx.fillStyle='#fff3b7'
-   for(const group of groups)for(let j=0;j<160;j++){
-    const i=group[(j*43+frame)%group.length],x=i%W
-    if(frame<=13||Math.abs(x-edge)<15)ctx.fillRect(x*4+Math.sin(j)*8,Math.floor(i/W)*4-(frame*j%39),2+j%3,3)
-   }
+   const glint=ctx.createLinearGradient(edge*4-12,0,edge*4+200,0)
+   glint.addColorStop(0,'#ffac37');glint.addColorStop(.23,'#ffffed');glint.addColorStop(1,'#ffcd62b0')
+   ctx.fillStyle=glint
+   for(const group of groups)for(const i of group)
+    if(i%W>=edge)ctx.fillRect(i%W*4,Math.floor(i/W)*4,4,4)
   }
   ctx.restore()
  }
+}
+
+// Independent overlay. Effects consume immutable event coordinates and do
+// not sample the simulation RNG or require a live grid after a clear.
+export function effects(canvas,reduced){
+ const c=canvas.getContext('2d')
+ let particles=[],shake=0,sky=0,dirty=false,vortex=null
+ function emit(e){
+  if(reduced)return
+  const ice=e.type==='ice',swirl=e.type==='vortex',spark=e.type==='spark'
+  if(swirl)vortex={x:e.x*4,y:e.y*4,time:0}
+  if(e.combo>=3){
+   sky=1.6
+   canvas.closest('#game').classList.add('aurora')
+  }
+  if(!spark)shake=e.type==='leveler'?9:5
+  for(const cells of e.groups??[e.cells]){
+   const stride=Math.max(1,Math.floor(cells.length/(spark?9:130)))
+   for(let i=0;i<cells.length;i+=stride){
+    const cell=cells[i],x=cell%W*4,y=Math.floor(cell/W)*4
+    const a=Math.atan2(y-e.y*4,x-e.x*4)
+    particles.push({x,y,a,ice,swirl,spark,cx:e.x*4,cy:e.y*4,
+     r:Math.hypot(y-e.y*4,x-e.x*4)+25,life:0,total:(spark?.22:.52)+Math.random()*.46,
+     size:1+Math.random()*(ice?7:3),vx:Math.random()*96-48,vy:50+Math.random()*102})
+   }
+  }
+  if(particles.length>600)particles=particles.slice(-600)
+ }
+ function render(dt){
+  if(!dirty&&!particles.length&&!sky&&!vortex)return
+  c.clearRect(0,0,384,576)
+  shake=Math.max(0,shake-dt*21)
+  canvas.parentNode.style.transform=shake?'translateX('+Math.sin(shake*4)*shake*.55+'px)':''
+  if(sky>0){
+   sky=Math.max(0,sky-dt)
+   if(!sky)canvas.closest('#game').classList.remove('aurora')
+   c.globalAlpha=Math.min(1,sky*2)
+   for(let j=0;j<3;j++){
+    const g=c.createLinearGradient(0,0,0,560)
+    g.addColorStop(0,['#43ffd9aa','#6e7ff99a','#ffc37680'][j])
+    g.addColorStop(1,'#23faf500')
+    c.fillStyle=g;c.beginPath();c.moveTo(0,0)
+    for(let x=0;x<=390;x+=5)c.lineTo(x,280+j*65+Math.sin(x*.021+sky*4+j)*98)
+    c.lineTo(390,0);c.fill()
+   }
+   for(let i=0;i<180;i++){
+    c.fillStyle=['#fff7c0','#fff','#9fffe9'][i%3]
+    c.fillRect(i*89%384,576-((i*123+sky*(175+i%5*55))%576),1.8,i%9+2)
+   }
+  }
+  if(vortex){
+   vortex.time+=dt
+   const u=Math.min(1,vortex.time/1.05)
+   c.save();c.translate(vortex.x,vortex.y);c.rotate(u*7)
+   c.globalAlpha=1-u*u
+   const halo=c.createRadialGradient(0,0,7,0,0,58)
+   halo.addColorStop(0,'#161133');halo.addColorStop(.31,'#6746af');halo.addColorStop(.65,'#ac96efbc');halo.addColorStop(1,'#c8c3fa00')
+   c.fillStyle=halo;c.fillRect(-58,-58,116,116)
+   for(let j=0;j<3;j++){
+    c.rotate(2*Math.PI/3);c.beginPath();c.moveTo(0,-12)
+    c.bezierCurveTo(45,-8,26,42,-22,39)
+    c.bezierCurveTo(17,32,29,-1,0,-12)
+    c.fillStyle='#e9e3ffdc';c.fill()
+   }
+   c.restore()
+   if(u===1)vortex=null
+  }
+  for(const b of particles){
+   b.life+=dt
+   const u=b.life/b.total,a=b.a+u*6,r=b.r*(1-u)
+   const x=b.swirl?b.cx+Math.cos(a)*r:b.x+b.vx*b.life
+   const y=b.swirl?b.cy+Math.sin(a)*r:b.y-b.vy*b.life+(b.ice?145:16)*b.life*b.life
+   c.globalAlpha=Math.max(0,1-u*u)
+   c.fillStyle=b.ice?'#44bfff':b.swirl?'#724ab4':b.spark?'#fff':['#f8a62c','#ffdf68','#fff8d2'][Math.round(b.size)%3]
+   const z=b.size
+   if(b.ice){
+    c.beginPath();c.moveTo(x-z,y+z);c.lineTo(x+z,y);c.lineTo(x,y-1.8*z);c.fill()
+    c.strokeStyle='#edffff';c.stroke()
+   }else{
+    c.fillRect(x-z,y-1,2*z,2);c.fillRect(x-1,y-z*1.5,2,3*z)
+   }
+  }
+  c.globalAlpha=1
+  particles=particles.filter(b=>b.life<b.total)
+  dirty=particles.length||sky||shake||vortex
+ }
+ return {emit,render}
 }
