@@ -1,0 +1,126 @@
+name: SandDrift Android Release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-signed-aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate SandDrift sources and workflows
+        if: hashFiles('apps/sanddrift/shared/validate_sanddrift.py') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The shared validator expects exactly two workflows. Check each
+          # release workflow alongside CI without changing the checkout.
+          root=$(mktemp -d)
+          mkdir -p "$root/apps" "$root/.github/workflows"
+          cp -R apps/sanddrift "$root/apps/"
+          cp .github/workflows/sanddrift-ci.yml "$root/.github/workflows/"
+          for workflow in .github/workflows/sanddrift-*.yml; do
+            if [[ "$workflow" == .github/workflows/sanddrift-ci.yml ]]; then continue; fi
+            cp "$workflow" "$root/$workflow"
+            python3 "$root/apps/sanddrift/shared/validate_sanddrift.py"
+            rm "$root/$workflow"
+          done
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare GP upload keystore
+        shell: bash
+        env:
+          GP_UPLOAD_KEYSTORE_BASE64: ${{ secrets.GP_UPLOAD_KEYSTORE_BASE64 }}
+          GP_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GP_UPLOAD_KEYSTORE_PASSWORD }}
+          GP_UPLOAD_KEY_ALIAS: ${{ secrets.GP_UPLOAD_KEY_ALIAS }}
+          GP_UPLOAD_KEY_PASSWORD: ${{ secrets.GP_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${GP_UPLOAD_KEYSTORE_BASE64:?Missing GP_UPLOAD_KEYSTORE_BASE64}"
+          : "${GP_UPLOAD_KEYSTORE_PASSWORD:?Missing GP_UPLOAD_KEYSTORE_PASSWORD}"
+          : "${GP_UPLOAD_KEY_ALIAS:?Missing GP_UPLOAD_KEY_ALIAS}"
+          : "${GP_UPLOAD_KEY_PASSWORD:?Missing GP_UPLOAD_KEY_PASSWORD}"
+          umask 077
+          base64 --decode <<< "$GP_UPLOAD_KEYSTORE_BASE64" > "$RUNNER_TEMP/gp-upload.p12"
+          chmod 600 "$RUNNER_TEMP/gp-upload.p12"
+          test -s "$RUNNER_TEMP/gp-upload.p12"
+
+      - name: Test, lint and build signed AAB and APK
+        working-directory: apps/sanddrift/android
+        env:
+          GP_UPLOAD_KEYSTORE_PATH: ${{ runner.temp }}/gp-upload.p12
+          GP_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GP_UPLOAD_KEYSTORE_PASSWORD }}
+          GP_UPLOAD_KEY_ALIAS: ${{ secrets.GP_UPLOAD_KEY_ALIAS }}
+          GP_UPLOAD_KEY_PASSWORD: ${{ secrets.GP_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest lintDebug :app:bundleRelease :app:assembleRelease
+
+      - name: Verify debug unit test results
+        working-directory: apps/sanddrift/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          results = Path("app/build/test-results/testDebugUnitTest")
+          tests = 0
+          for report in results.glob("TEST-*.xml"):
+              suite = ET.parse(report).getroot()
+              tests += int(suite.attrib["tests"])
+              for key in ("failures", "errors", "skipped"):
+                  if int(suite.attrib[key]) != 0:
+                      raise SystemExit(f"{report}: {key}={suite.attrib[key]}")
+          if tests < 3:
+              raise SystemExit(f"Expected at least 3 tests, found {tests}")
+          print(f"Passed {tests} unit tests")
+          PY
+
+      - name: Verify release signature and bundle contents
+        working-directory: apps/sanddrift/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-out"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/release-out/sanddrift-v1.0-release.aab"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/release-out/sanddrift-v1.0-release.apk"
+
+          jarsigner -verify -verbose -certs "$RUNNER_TEMP/release-out/sanddrift-v1.0-release.aab" > "$RUNNER_TEMP/jarsigner.log"
+          grep -Fx 'jar verified.' "$RUNNER_TEMP/jarsigner.log"
+          grep -m 1 -E 'X\.509, .*WQS Games GP Upload' "$RUNNER_TEMP/jarsigner.log"
+
+          cd "$RUNNER_TEMP/release-out"
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          bundle = Path("sanddrift-v1.0-release.aab")
+          if bundle.stat().st_size <= 100 * 1024:
+              raise SystemExit("Release AAB must exceed 100 KiB")
+          with ZipFile(bundle) as archive:
+              for entry in ("base/manifest/AndroidManifest.xml", "base/dex/classes.dex", "base/assets/www/index.html"):
+                  archive.getinfo(entry)
+          PY
+
+          {
+            sha256sum sanddrift-v1.0-release.aab sanddrift-v1.0-release.apk
+            echo "Size in bytes"
+            wc -c sanddrift-v1.0-release.aab sanddrift-v1.0-release.apk
+          } | tee release-manifest.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gp-sanddrift-release-aab
+          path: ${{ runner.temp }}/release-out/
+          if-no-files-found: error
+
+      - name: Remove GP upload keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gp-upload.p12"

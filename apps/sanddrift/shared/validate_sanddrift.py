@@ -96,7 +96,9 @@ def isolation():
     ignored = {'build','node_modules','test-results','.cache','.gradle','.swiftpm','tmp','.build','__pycache__'}
     roots = [ROOT/d for d in ('web','shared','ios','android')]
     sources = list((ROOT.parents[1]/'.github/workflows').glob('sanddrift-*.yml'))
-    require(len(sources)==2,'workflow pair')
+    require({p.name for p in sources} == {
+        'sanddrift-ci.yml', 'sanddrift-testflight.yml', 'sanddrift-android-release.yml'
+    }, 'Unexpected SandDrift workflow set')
     for base in roots:
         for parent,dirs,paths in os.walk(base):
             dirs[:] = [d for d in dirs if d not in ignored]
