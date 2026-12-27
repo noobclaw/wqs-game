@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import {contracts,devices} from '../engine/contracts.js'
 import {defaults} from '../engine/storage.js'
 import {act,start,pending} from '../engine/repairEngine.js'
-import {render,preload,targets} from '../deviceRenderer.js'
+import {render,preload,targets,nearestPart,particles,paintGauge} from '../deviceRenderer.js'
 import {certificate} from '../engine/shareCard.js'
 import {messages} from '../engine/i18n.js'
 
 // A drawing-command recorder tests which layers are actually requested.
 // Pixel checks and hit testing are separate Chromium gates.
 function recorder(){
-  const images=[],labels=[]
+  const images=[],labels=[],arcs=[]
   const stack=[],bounds=new Map(),highlights=[]
   let matrix=[1,0,0,1,0,0]
   function point(x,y){
@@ -38,7 +38,7 @@ function recorder(){
     beginPath(){this.arcCenter=null},
     arc(x,y,r,start,end,ccw=false){
       numbers(x,y,r,start,end);assert.equal(typeof ccw,'boolean');assert.ok(r>=0)
-      this.arcCenter=point(x,y)
+      this.arcCenter=point(x,y);arcs.push(this.arcCenter)
     },
     stroke(){if(this.strokeStyle==='#ff6946')highlights.push(this.arcCenter)},
     createLinearGradient:gradient,createRadialGradient:gradient
@@ -47,9 +47,9 @@ function recorder(){
   function gradient(...args){numbers(...args);return {addColorStop(){}}}
   for(const key of ['clearRect','moveTo','lineTo','ellipse','arcTo',
     'fill','fillRect','strokeRect'])ctx[key]=numbers
-  return {ctx,images,labels,bounds,highlights,balanced:()=>assert.equal(stack.length,0)}
+  return {ctx,images,labels,arcs,bounds,highlights,balanced:()=>assert.equal(stack.length,0)}
 }
-test('service layers, dish contents, tools and all six certificate animations',async()=>{
+test('service layers, dish contents, tools and all ten certificate animations',async()=>{
   globalThis.Image=class {decode(){return Promise.resolve()}}
   try{await preload()}finally{delete globalThis.Image}
   const p={...defaults(),isPro:true,name:'Ink'}
@@ -60,12 +60,17 @@ test('service layers, dish contents, tools and all six certificate animations',a
       render(r.ctx,j,t,fx,'inspect','',false)
       r.balanced()
       if(j.coverRemoved){
-        const board='assets/'+(c.device==='cassette'?'open':c.device+'-inside')+'.png'
+        const board='assets/'+c.device+'-inside.png'
         const [center,topLeft,bottomRight]=r.bounds.get(board)
         assert.deepEqual(center,[195,282],c.device+' interior center')
         assert.deepEqual(topLeft,[195-400*.44,282-370*.44])
         assert.deepEqual(bottomRight,[195+400*.44,282+370*.44])
         const parts=targets(j).filter(([kind])=>kind==='part')
+        for(const [kind,id,x,y] of targets(j)){
+          assert.ok(x>=20&&x<=370&&y>=20&&y<=460,[kind,id,x,y])
+        }
+        for(const [,id,x,y] of parts)assert.equal(nearestPart(j.device,x,y),id)
+        if(j.stage!=='calibration')assert.deepEqual(parts.map(p=>p[1]).sort(),[...devices[j.device]].sort())
         const centers=pending(j).map(f=>parts.find(([,id])=>id===f.id).slice(2))
         assert.deepEqual(r.highlights,centers,c.device+' fault rings and hit targets')
       }
@@ -84,15 +89,32 @@ test('service layers, dish contents, tools and all six certificate animations',a
       hit('screw',n,'screwdriver')
     }
     assert.equal(frame()[0],'assets/dish4.png')
+    const back=recorder()
+    render(back.ctx,j,1,{time:0},'','',false)
+    assert.deepEqual(back.bounds.get('assets/'+c.device+'-lid.png')[0],[195,282])
     hit('cover')
-    assert.ok(frame().includes('assets/'+(c.device==='cassette'?'open':c.device+'-inside')+'.png'))
+    assert.ok(frame().includes('assets/'+(c.device+'-inside')+'.png'))
+    p.mode='master'
+    const unassisted=recorder()
+    render(unassisted.ctx,j,2,{time:0},'','',false)
+    assert.deepEqual(unassisted.highlights,[])
+    assert.equal(targets(j).length,devices[c.device].length)
+    p.mode='cozy'
     for(const f of c.faults)for(const tool of f.tools){
-      assert.ok(hit('part',f.id,tool).includes('assets/'+tool+'.png'))
+      const layers=hit('part',f.id,tool)
+      assert.ok(layers.includes('assets/'+tool+'.png'))
+      if(tool==='tweezers'&&['handheld','musicbox','turntable','pager'].includes(c.device)){
+        assert.ok(layers.includes('assets/'+c.device+'-bare.png'))
+      }
       frame()
     }
+    if(j.calibration)hit('calibrate',j.calibration)
     hit('cover')
     for(let n=0;n<4;n++)hit('screw',n,'screwdriver')
     hit('power')
+    const front=recorder()
+    render(front.ctx,j,1,{time:0},'','',true)
+    assert.deepEqual(front.bounds.get('assets/'+c.device+'-front.png')[0],[195,226])
     for(const elapsed of [.1,.4,1.2]){
       const r=recorder()
       certificate({getContext:()=>r.ctx},j,messages.en,72,elapsed)
@@ -126,4 +148,45 @@ test('free teardown requires ownership and never earns a badge',()=>{
     assert.deepEqual(p.completedContracts,[])
     assert.deepEqual(p.discoveredParts,[])
   }
+})
+test('particle overlay expires, honors reduced motion and aligns the tool to the socket',()=>{
+  const j=start(defaults(),'cassette-3').job
+  for(const [target,tool] of [['joint','solder'],['head','brush'],['belt','parts']]){
+    const fx={type:'part',time:0,target,tool}
+    const r=recorder()
+    particles(r.ctx,j,.1,fx,null,false)
+    assert.ok(r.arcs.length>0)
+    r.balanced()
+    if(tool==='parts')assert.deepEqual(r.arcs[0],[195+13*.44,282+132*.44])
+    for(const [age,reduced] of [[.1,true],[2,false]]){
+      const quiet=recorder()
+      particles(quiet.ctx,j,age,fx,null,reduced)
+      assert.deepEqual(quiet.arcs,[])
+      quiet.balanced()
+    }
+  }
+  for(const value of [0,57,62,67,100]){
+    const r=recorder()
+    paintGauge(r.ctx,value,62,2)
+    r.balanced()
+  }
+})
+test('mechanical damage uses different visible clues even with all guidance off',()=>{
+  const p={...defaults(),isPro:true,mode:'master'}
+  const drawings=new Set()
+  for(const issue of ['snapped','cracked','loose','stuck','offset','dead']){
+    const j=start(p,'turntable-1').job
+    act(j,{type:'power'})
+    for(let i=0;i<4;i++)act(j,{type:'screw',target:i,tool:'screwdriver'})
+    act(j,{type:'cover'})
+    j.faults=[{...j.faults[0],issue}]
+    const r=recorder(),ops=[]
+    for(const name of ['arc','moveTo','lineTo','arcTo']){
+      const run=r.ctx[name]
+      r.ctx[name]=(...args)=>{ops.push([name,...args]);run.apply(r.ctx,args)}
+    }
+    render(r.ctx,j,2,{time:0},'','',false)
+    drawings.add(JSON.stringify(ops))
+  }
+  assert.equal(drawings.size,6)
 })

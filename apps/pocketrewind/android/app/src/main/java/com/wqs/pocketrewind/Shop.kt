@@ -23,17 +23,17 @@ class Shop(private val activity: Activity, private val emit: (String, String) ->
         if (action == "buy" || action == "restore") send("offline")
     }
 
-    fun request(action: String) {
-        if (client.isReady) return query(action)
+    fun request(action: String): Unit = activity.runOnUiThread {
+        if (client.isReady) return@runOnUiThread query(action)
         queue.add(action)
-        if (connecting) return
+        if (connecting) return@runOnUiThread
         connecting = true
         client.startConnection(object : BillingClientStateListener {
-            override fun onBillingServiceDisconnected() {
+            override fun onBillingServiceDisconnected() = activity.runOnUiThread {
                 connecting = false
                 queue.toList().also { queue.clear() }.forEach(::failed)
             }
-            override fun onBillingSetupFinished(result: BillingResult) {
+            override fun onBillingSetupFinished(result: BillingResult) = activity.runOnUiThread {
                 connecting = false
                 queue.toList().also { queue.clear() }.forEach {
                     if (result.responseCode == ok) query(it) else failed(it)

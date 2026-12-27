@@ -9,8 +9,8 @@ android {
         applicationId = "com.wqs.pocketrewind"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
     signingConfigs {
         val keystorePath = System.getenv("GP_UPLOAD_KEYSTORE_PATH")

@@ -64,7 +64,7 @@ steps|Steps|步|步|手順|단계|Schritte|Étapes|Pasos|Passos|Passi
 settings|Settings|设置|設定|設定|설정|Einstellungen|Réglages|Ajustes|Ajustes|Impostazioni
 language|Language|语言|語言|言語|언어|Sprache|Langue|Idioma|Idioma|Lingua
 privacy|Privacy Policy|隐私政策|隱私權政策|プライバシー|개인정보 처리방침|Datenschutz|Confidentialité|Privacidad|Privacidade|Privacy
-audio|Workshop Audio|工坊音效|工坊音效|効果音|효과음|Werkstattklänge|Sons de l’atelier|Sonidos del taller|Sons da oficina|Suoni
+audio|Sound effects|工坊音效|工坊音效|効果音|효과음|Werkstattklänge|Sons de l’atelier|Sonidos del taller|Sons da oficina|Suoni
 haptics|Haptics|触觉反馈|觸覺回饋|触覚|진동|Haptik|Vibrations|Vibración|Vibração|Vibrazione
 reduced|Reduce motion & flash|减少动态与闪光|減少動態與閃光|動きと光を減らす|동작 및 섬광 줄이기|Weniger Bewegung und Blitze|Réduire animations et flashs|Reducir movimiento y destellos|Reduzir movimento e flashes|Riduci movimento e lampi
 mat|Cutting Mat|切割垫|切割墊|マット|매트|Schneidematte|Tapis|Tapete|Tapete|Tappetino
@@ -72,7 +72,7 @@ tutorial|Replay Tutorial|重温教程|重溫教學|練習する|튜토리얼 다
 restore|Restore Purchases|恢复购买|恢復購買|購入を復元|구매 복원|Käufe wiederherstellen|Restaurer les achats|Restaurar compras|Restaurar compras|Ripristina acquisti
 unlock|Unlock Full Workshop|解锁完整工坊|解鎖完整工坊|全工房を解放|공방 전체 열기|Werkstatt freischalten|Débloquer tout l’atelier|Desbloquea el taller|Desbloquear oficina|Sblocca l’officina
 once|One payment. No subscription.|一次买断，无订阅|一次買斷，無訂閱|買い切り・定期購入なし|한 번 결제, 구독 없음|Einmal zahlen. Kein Abo.|Paiement unique, sans abonnement.|Pago único, sin suscripción.|Sem assinatura. Pague uma vez.|Pagamento unico, senza abbonamento.
-more|4 more retro devices · 12 extra jobs|再添 4 台复古设备 · 12 份委托|新增 4 台復古裝置 · 12 份委託|レトロ機器4台・依頼12件追加|추가 기기 4대 · 의뢰 12건|4 weitere Geräte · 12 Aufträge|4 appareils et 12 missions en plus|4 aparatos más · 12 encargos|Mais 4 aparelhos · 12 serviços|Altri 4 dispositivi · 12 lavori
+more|7 more retro devices · 21 extra jobs|再添 7 台复古设备 · 21 份委托|新增 7 台復古裝置 · 21 份委託|レトロ機器7台・依頼21件追加|추가 기기 7대 · 의뢰 21건|7 weitere Geräte · 21 Aufträge|7 appareils et 21 missions en plus|7 aparatos más · 21 encargos|Mais 7 aparelhos · 21 serviços|Altri 7 dispositivi · 21 lavori
 sandbox|Free teardown mode|自由拆解模式|自由拆解模式|自由分解モード|자유 분해 모드|Freies Zerlegen|Démontage libre|Desmontaje libre|Desmontagem livre|Smontaggio libero
 mats|3 vintage cutting mats|3 款复古切割垫|3 款復古切割墊|マット3種|빈티지 매트 3종|3 Retro-Schneidematten|3 tapis rétro|3 tapetes retro|3 tapetes retrô|3 tappetini vintage
 ads|One-time purchase · Zero ads|永久买断 · 无广告|永久買斷 · 無廣告|永久解放・広告なし|영구 구매 · 광고 없음|Einmalkauf · Keine Werbung|Achat unique · Sans pub|Compra única · Sin anuncios|Compra única · Sem anúncios|Acquisto unico · Senza pubblicità
@@ -152,4 +152,71 @@ clockFail|Hands jammed|指针卡住|指針卡住|針が動かない|바늘 멈�
 cameraFail|Shutter stuck|快门无法打开|快門無法開啟|シャッターが開かない|셔터 고장|Verschluss klemmt|Obturateur bloqué|Obturador atascado|Obturador preso|Otturatore bloccato
 radioFail|Only static|只有杂音|只有雜音|雑音のみ|잡음만 들림|Nur Rauschen|Parasites|Solo ruido|Só ruído|Solo fruscio
 fanFail|Rotor seized|转子卡死|轉子卡死|回転子が固着|회전자 고착|Rotor sitzt fest|Rotor bloqué|Rotor atascado|Rotor travado|Rotore bloccato
+`)
+rows(`
+handheld|Pocket Console|复古掌机|復古掌機|携帯ゲーム機|휴대용 게임기|Handkonsole|Console de poche|Consola portátil|Console portátil|Console portatile
+turntable|Suitcase Player|手提唱机|手提唱機|トランク型蓄音機|휴대용 턴테이블|Kofferplattenspieler|Tourne-disque|Tocadiscos|Toca-discos|Giradischi
+musicbox|Music Box|发条八音盒|發條音樂盒|オルゴール|오르골|Spieluhr|Boîte à musique|Caja de música|Caixa de música|Carillon
+pager|Flip Pager|翻盖传呼机|掀蓋呼叫器|折りたたみ式受信機|폴더형 호출기|Klapp-Pager|Bipeur à clapet|Buscapersonas|Pager de flip|Cercapersone
+handheldFail|No start-up chime|开机无提示音|開機音消失|起動音が鳴らない|시작음이 안 들려요|Kein Startton|Pas de son au démarrage|No suena al iniciar|Sem som ao ligar|Nessun suono all’avvio
+turntableFail|The record skips|唱片跳针|唱片跳針|音が飛ぶ|음이 튀어요|Die Platte springt|Le disque saute|El disco salta|O disco pula|Il disco salta
+musicboxFail|The tune falters|曲子断断续续|曲子斷斷續續|音が途切れる|곡이 끊겨요|Melodie stockt|Mélodie saccadée|La melodía se corta|A melodia falha|Melodia a scatti
+pagerFail|No message alert|收不到消息提示|收不到訊息提示|着信音が鳴らない|알림이 안 울려요|Kein Nachrichtenton|Aucune alerte|No hay aviso|Sem alerta|Nessun avviso
+letterbook|Letterbook|顾客来信簿|顧客來信簿|お便り帳|편지 모음|Briefalbum|Courrier|Álbum postal|Álbum de cartas|Epistolario
+letter|A letter for you|顾客来信|顧客來信|届いた手紙|도착한 편지|Post für dich|Lettre reçue|Carta recibida|Carta recebida|Lettera ricevuta
+postcard|Postcard|回信明信片|回信明信片|お礼の葉書|답장 엽서|Postkarte|Carte postale|Postal|Cartão-postal|Cartolina
+finale|A letter from the workshop|工坊终章回信|工坊終章回信|工房からの返事|공방의 마지막 편지|Brief aus der Werkstatt|Lettre de l’atelier|Carta del taller|Carta da oficina|Lettera dall’officina
+begin|Begin repair|开始维修|開始維修|修理を始める|수리 시작|Reparatur starten|Commencer la réparation|Empezar a reparar|Começar o reparo|Inizia a riparare
+daily|Daily mystery|每日盲盒|每日盲盒|今日の謎修理|오늘의 의뢰|Tagesrätsel|Défi du jour|Reto diario|Desafio diário|Sfida del giorno
+streak|Days in a row|连续完成天数|連續完成天數|連続達成日数|연속 완료 일수|Tage in Folge|Jours de suite|Días seguidos|Dias seguidos|Giorni di fila
+cozy|Cozy|治愈模式|療癒模式|のんびり|힐링 모드|Gemütlich|Détente|Relajado|Relaxante|Relax
+master|Master diagnosis|工匠诊断模式|工匠診斷模式|職人の診断|장인 진단 모드|Meisterdiagnose|Diagnostic expert|Diagnóstico experto|Diagnóstico mestre|Diagnosi esperta
+deduce|Test, then inspect without hints|通电观察，再查百科自行判断|通電觀察，再查圖鑑自行判斷|通電後、図鑑で原因を探そう|전원을 켠 뒤 도감으로 진단하세요|Erst testen, dann selbst prüfen|Testez puis examinez sans indices|Prueba e inspecciona sin pistas|Teste e examine sem dicas|Prova e poi esamina senza aiuti
+music|Workshop music|工坊音乐|工坊音樂|工房の音楽|공방 음악|Werkstattmusik|Musique de l’atelier|Música del taller|Música da oficina|Musica in officina
+brass|Warm brass|温暖黄铜|溫暖黃銅|真鍮の温もり|따스한 황동|Warmes Messing|Laiton chaud|Latón cálido|Latão quente|Ottone caldo
+greenMat|Green afternoon|午后绿垫|午後綠墊|午後の緑|오후의 초록|Grüner Nachmittag|Vert d’après-midi|Verde de tarde|Tarde verde|Pomeriggio verde
+night|Midnight lamp|深夜台灯|深夜檯燈|夜更けのランプ|한밤의 조명|Nachtlampe|Lampe de nuit|Luz nocturna|Luz da noite|Lampada notturna
+calibration|Calibration|精密校准|精密校準|微調整|정밀 조정|Feinabgleich|Calibrage|Calibración|Calibração|Taratura
+tune|Slide into the green band|拖到绿色共振区|拖至綠色共振區|緑の範囲に合わせよう|녹색 구간에 맞추세요|In den grünen Bereich schieben|Visez la zone verte|Desliza a la zona verde|Arraste até a faixa verde|Scorri fino alla fascia verde
+scrub|Rub side to side or hold|左右擦拭或长按|左右擦拭或長按|左右にこするか長押し|좌우로 문지르거나 길게 누르세요|Reiben oder gedrückt halten|Frottez ou appuyez longuement|Frota o mantén pulsado|Esfregue ou segure|Strofina o tieni premuto
+heat|Hold to melt solder|长按加热熔锡|長按加熱熔錫|長押しで溶かそう|길게 눌러 땜납을 녹이세요|Zum Löten gedrückt halten|Maintenez pour souder|Mantén para soldar|Segure para soldar|Tieni premuto per saldare
+ribbon|Display ribbon|屏幕排线|螢幕排線|液晶ケーブル|화면 리본 케이블|Displaykabel|Nappe de l’écran|Cinta de pantalla|Cabo da tela|Cavo del display
+ribbonInfo|Carries the picture to the LCD.|把图像信号传给液晶屏。|傳送影像訊號到液晶螢幕。|液晶に映像を送ります。|액정에 영상을 보냅니다.|Überträgt das Bild zum Display.|Transmet l’image à l’écran.|Lleva la imagen a la pantalla.|Leva a imagem até a tela.|Trasmette l’immagine allo schermo.
+slot|Cartridge slot|卡槽|卡匣槽|カートリッジ端子|카트리지 슬롯|Modulschacht|Port de cartouche|Ranura de cartucho|Entrada de cartucho|Slot cartuccia
+slotInfo|Its pins read game data from the cartridge.|针脚读取卡带里的游戏数据。|接腳讀取卡匣內的遊戲資料。|端子がゲームを読み込みます。|핀이 게임 데이터를 읽습니다.|Die Kontakte lesen das Spielmodul.|Ses broches lisent les données du jeu.|Los pines leen los datos del juego.|Os pinos leem os dados do jogo.|I pin leggono i dati di gioco.
+stylus|Stylus|唱针|唱針|レコード針|바늘|Abtastnadel|Diamant|Aguja|Agulha|Puntina
+stylusInfo|Follows the groove and picks up vibrations.|沿唱片沟槽拾取振动。|沿唱片溝槽拾取振動。|溝をたどり振動を拾います。|홈을 따라 진동을 읽습니다.|Tastet die Plattenrille ab.|Suit le sillon et capte ses vibrations.|Recoge las vibraciones del surco.|Capta as vibrações do sulco.|Raccoglie le vibrazioni del solco.
+pulley|Drive pulley|皮带轮|皮帶輪|駆動プーリー|구동 풀리|Riemenscheibe|Poulie|Polea|Polia|Puleggia
+pulleyInfo|Drives the platter through a belt.|通过皮带带动转盘。|藉皮帶帶動轉盤。|ベルトで円盤を回します。|벨트로 턴테이블을 돌립니다.|Treibt über den Riemen den Teller an.|Entraîne le plateau via la courroie.|Mueve el plato con una correa.|Move o prato pela correia.|Fa girare il piatto tramite la cinghia.
+arm|Tonearm|唱臂|唱臂|トーンアーム|톤암|Tonarm|Bras de lecture|Brazo|Braço|Braccio
+armInfo|Balances the needle against the record.|平衡唱针压在唱片上的力度。|平衡唱針施加的壓力。|針圧を保ちます。|바늘의 압력을 조절합니다.|Hält den Nadeldruck im Gleichgewicht.|Équilibre la pression du diamant.|Equilibra la presión de la aguja.|Equilibra a pressão da agulha.|Bilancia la pressione della puntina.
+amp|Amplifier board|功放板|功放板|アンプ基板|앰프 기판|Verstärkerplatine|Carte ampli|Amplificador|Amplificador|Amplificatore
+ampInfo|Boosts the tiny signal to drive a speaker.|放大微弱信号来驱动扬声器。|放大微弱訊號以驅動喇叭。|信号を増幅しスピーカーを鳴らします。|신호를 키워 스피커를 울립니다.|Verstärkt das Signal für den Lautsprecher.|Amplifie le signal pour le haut-parleur.|Amplifica la señal para el altavoz.|Amplifica o sinal para o alto-falante.|Amplifica il segnale per l’altoparlante.
+`)
+rows(`
+comb|Steel comb|钢片音梳|鋼片音梳|櫛歯|강철 빗살|Stahlkamm|Peigne en acier|Peine de acero|Pente de aço|Pettine d’acciaio
+combInfo|Each steel tooth vibrates at its own pitch.|每片钢齿振动出不同音高。|每片鋼齒振動出不同音高。|歯ごとに違う音が響きます。|빗살마다 다른 높이의 소리를 냅니다.|Jede Zinke erzeugt einen eigenen Ton.|Chaque lame donne une note différente.|Cada diente produce una nota distinta.|Cada dente produz uma nota diferente.|Ogni dente produce una nota diversa.
+barrel|Spring barrel|主发条盒|主發條盒|香箱|태엽통|Federhaus|Barillet|Barrilete|Tambor da mola|Bariletto
+barrelInfo|Houses the spring that powers the tune.|内藏为乐曲提供动力的发条。|內藏驅動樂曲的發條。|演奏の動力となるぜんまいを収めます。|연주에 힘을 주는 태엽이 들어 있습니다.|Enthält die Feder für den Antrieb.|Contient le ressort moteur.|Contiene el muelle que mueve el mecanismo.|Abriga a mola que move o mecanismo.|Contiene la molla motrice.
+governor|Speed governor|调速飞轮|調速飛輪|調速機|조속기|Fliehkraftregler|Régulateur|Regulador|Regulador|Regolatore
+governorInfo|Brakes the gears to keep a steady tempo.|给齿轮减速，保持节拍稳定。|為齒輪減速，穩定節拍。|歯車に抵抗をかけてテンポを保ちます。|기어를 늦춰 박자를 유지합니다.|Bremst die Räder für ein gleichmäßiges Tempo.|Freine les roues pour stabiliser le tempo.|Frena las ruedas para mantener el ritmo.|Freia as engrenagens para manter o ritmo.|Frena gli ingranaggi per tenere il tempo.
+cylinder|Pinned cylinder|黄铜针筒|黃銅針筒|ピンシリンダー|핀 실린더|Stiftwalze|Cylindre à picots|Cilindro de púas|Cilindro de pinos|Cilindro a pioli
+cylinderInfo|The pins pluck the comb in sequence.|凸针依次拨动音梳。|凸針依次撥動音梳。|ピンが順に櫛歯を弾きます。|핀이 순서대로 빗살을 튕깁니다.|Die Stifte zupfen die Zinken nacheinander.|Les picots pincent les lames tour à tour.|Las púas pulsan los dientes en orden.|Os pinos tocam os dentes em sequência.|I pioli pizzicano i denti in sequenza.
+key|Winding key|发条钥匙|發條鑰匙|巻き鍵|태엽 열쇠|Aufziehschlüssel|Clé de remontage|Llave de cuerda|Chave de corda|Chiave di carica
+keyInfo|Turn to store energy in the mainspring.|转动钥匙，给主发条储能。|轉動鑰匙，為主發條儲能。|回すとぜんまいが巻かれます。|돌려서 태엽을 감습니다.|Spannt die Antriebsfeder.|Remonte le ressort moteur.|Da cuerda al muelle principal.|Dá corda à mola principal.|Carica la molla motrice.
+hinge|Hinge cable|转轴排线|轉軸排線|ヒンジケーブル|힌지 케이블|Scharnierkabel|Nappe de charnière|Cable de bisagra|Cabo da dobradiça|Cavo della cerniera
+hingeInfo|Flexes to keep both halves connected.|随翻盖弯折，连接上下机身。|隨掀蓋彎折，連接上下機身。|開閉に合わせて曲がり上下をつなぎます。|접히면서 위아래를 연결합니다.|Verbindet beim Klappen beide Hälften.|Relie les deux volets même en mouvement.|Une las dos mitades al abrir y cerrar.|Liga as duas metades mesmo ao dobrar.|Collega le due metà anche in movimento.
+keys|Backlit keypad|背光按键|背光按鍵|照明付きキー|조명 키패드|Leuchttasten|Clavier éclairé|Teclado iluminado|Teclado iluminado|Tasti illuminati
+keysInfo|Lets you scroll through messages in the dark.|让人能在暗处翻阅消息。|方便在暗處翻閱訊息。|暗い場所でもメッセージを送れます。|어둠 속에서도 메시지를 넘깁니다.|Blättert im Dunkeln durch Nachrichten.|Permet de lire les messages dans le noir.|Permite ver mensajes a oscuras.|Permite ler mensagens no escuro.|Permette di scorrere i messaggi al buio.
+antenna|Antenna|天线|天線|アンテナ|안테나|Antenne|Antenne|Antena|Antena|Antenna
+antennaInfo|Picks up incoming radio signals.|接收空中的无线电信号。|接收無線電訊號。|電波を受信します。|전파를 수신합니다.|Empfängt Funksignale.|Capte les signaux radio.|Recibe señales de radio.|Recebe sinais de rádio.|Riceve segnali radio.
+earpiece|Earpiece|听筒|聽筒|受話口|수화부|Hörkapsel|Écouteur|Auricular|Fone|Auricolare
+earpieceInfo|Plays an alert when a message arrives.|来信时发出提示音。|收到訊息時發出提示音。|着信音を鳴らします。|메시지가 오면 알림을 울립니다.|Gibt den Nachrichtenton aus.|Émet un son à chaque message.|Suena al llegar un mensaje.|Emite um som ao receber mensagens.|Suona all’arrivo di un messaggio.
+`)
+rows(`
+ok|POWER OK|通电正常|通電正常|通電確認|전원 정상|Strom OK|Sous tension|Encendido|Ligado|Acceso
+tested|TESTED|检测|檢測|動作|점검|Geprüft|Testé|Probado|Testado|Testato
+repaired|REPAIRED|修复完成|修復完成|修理済み|수리 완료|Repariert|Réparé|Reparado|Consertado|Riparato
+guide|Rings mark faulty parts|亮圈标出故障零件|亮圈標出故障零件|故障箇所を丸で表示|고장 부품에 원 표시|Ringe markieren die Defekte|Les cercles indiquent les pannes|Los círculos señalan las averías|Círculos indicam as falhas|I cerchi indicano i guasti
+badges|Daily badges|每日徽章|每日徽章|毎日のバッジ|일일 배지|Tagesabzeichen|Badges du jour|Insignias diarias|Emblemas diários|Distintivi giornalieri
 `)

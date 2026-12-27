@@ -31,7 +31,7 @@ struct Frame{
  Frame yaw(float a)const{float c=cosf(a),s=sinf(a);return {o,i*c-k*s,j,k*c+i*s};}
  Frame scale(float t)const{return {o,i*t,j*t,k*t};}
 };
-enum Finish {poly,brass,steel,gloss,rubber,lit,glass,vinyl,turned};
+enum Finish {poly,brass,steel,gloss,rubber,lit,glass,vinyl,turned,walnut,leather,recordGroove};
 struct Mat{
  int col; Finish kind;
  Mat(int c=0,Finish k=poly):col(c),kind(k){}
@@ -125,6 +125,23 @@ struct Surface{
    }
    case lit:col=base*(1.02f+.12f*key)+.45f*spec;light=base;ao=1;break;
    case rubber:col=base*L+.035f*stripe+.045f*edge;break;
+   case walnut:{
+    float v=p.v+2.9f*sinf(p.u*.028f+p.v*.009f)+.32f*sinf(p.u*.088f);
+    float growth=.065f*sinf(1.71f*v)+.088f*sinf(.55f*v)+.054f*sinf(.154f*v);
+    col=col*(1+growth+.17f*noise(int(p.u*.028f),int(v*3)))+.074f*stripe+.15f*edge+.2f*spec;
+    break;
+   }
+   case leather:{
+    float pebble=noise(int(p.u*.55f),int(p.v*.55f));
+    col=col*(1+.21f*pebble+.12f*grain)+.055f*stripe+.14f*edge+.18f*spec;
+    break;
+   }
+   case recordGroove:{
+    float streak=powf(fabsf(cosf(a-.91f)),12)+.55f*powf(fabsf(cosf(a+1.24f)),24);
+    float cut=.65f+.33f*sinf(2.13f*r)+.21f*noise(int(3*r),3);
+    col=col+V{.83f,.91f,1}*(.044f+.26f*streak)*cut+.08f*edge;
+    break;
+   }
    case vinyl:col=base*(.74f+.21f*noise(int(r*s),3)+.3f*sq(cosf(a-.6f)))+.08f*stripe;break;
    default:{
     float k=p.m.kind==gloss?1.f:.52f;
@@ -350,5 +367,6 @@ int main(int argc,char**argv){@autoreleasepool{
  if(target=="icons"||target=="all")for(int i=0;i<3;i++)makeIcon(i);
  if(target=="sprites")exportSprites();
  if(target=="sprites"||target=="housings")housings();
+ if(target=="sprites"||target=="v2"||target=="bare")expansionSprites(target=="bare");
  pages(target);
 }return 0;}

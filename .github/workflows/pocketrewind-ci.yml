@@ -32,7 +32,7 @@ jobs:
       - name: Play through a real repair
         run: |
           NODE_PATH="$RUNNER_TEMP/qa/node_modules" node apps/pocketrewind/web/tests/playtest.mjs --show-cursor --video
-          test "$(find apps/pocketrewind/shared/test-results -name '*.png' | wc -l)" -eq 5
+          test "$(find apps/pocketrewind/shared/test-results -name '*.png' | wc -l)" -eq 10
           test "$(find apps/pocketrewind/shared/test-results -name '*.webm' -size +1k | wc -l)" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()

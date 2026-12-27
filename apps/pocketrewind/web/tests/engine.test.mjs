@@ -25,8 +25,9 @@ function open(j) {
 }
 function finish(j) {
   open(j)
-  for(const fault of contracts.find(c=>c.id===j.id).faults)
+  for(const fault of j.faults)
     for(const tool of fault.tools) step(j,'part',fault.id,tool)
+  if(j.calibration) step(j,'calibrate',j.calibration)
   step(j,'cover')
   screws(j)
   step(j,'power')
@@ -78,18 +79,18 @@ test('TC-G25-02 interlocks and repeated input',()=>{
   step(j,'cover')
   reject(j,'screws_locked','power')
 })
-test('TC-G25-03 solve all 18 distinct tickets',()=>{
-  assert.equal(contracts.length,18)
-  assert.equal(contracts.filter(c=>c.free).length,6)
-  assert.equal(contracts.filter(c=>!c.free).length,12)
+test('TC-G25-03 solve all 30 distinct tickets',()=>{
+  assert.equal(contracts.length,30)
+  assert.equal(contracts.filter(c=>c.free).length,9)
+  assert.equal(contracts.filter(c=>!c.free).length,21)
   const p=workshop()
   entitlement(p,'verified',product)
-  for(const [i,d] of ['cassette','torch','clock','camera','radio','fan'].entries()){
+  for(const [i,d] of ['cassette','torch','clock','camera','radio','fan','handheld','turntable','musicbox','pager'].entries()){
     const list=contracts.filter(c=>c.device===d)
     assert.deepEqual(list.map(c=>c.id),[1,2,3].map(n=>d+'-'+n))
     assert.equal(new Set(list.map(c=>JSON.stringify(c.faults))).size,3)
     for(const c of list){
-      assert.equal(c.free,i<2)
+      assert.equal(c.free,i<3)
       assert.equal(c.faults.length,Number(c.id.slice(-1)))
       const j=begin(c.id,p)
       finish(j)
@@ -99,7 +100,7 @@ test('TC-G25-03 solve all 18 distinct tickets',()=>{
       for(const f of c.faults)assert.equal(j.progress[f.id],f.tools.length)
     }
   }
-  assert.equal(p.completedContracts.length,18)
+  assert.equal(p.completedContracts.length,30)
 })
 test('TC-G25-04 localized inspection does not repair',()=>{
   const p={...workshop(),isPro:true}
@@ -148,7 +149,7 @@ test('TC-G25-06 one atomic write and corruption recovery',()=>{
     db.setItem('',broken)
     const r=load(db,222)
     assert.deepEqual(r,defaults(222))
-    assert.equal(r.schemaVersion,1)
+    assert.equal(r.schemaVersion,2)
     assert.equal(r.isPro,false)
     assert.deepEqual(JSON.parse(db.getItem()),r)
   }
@@ -157,7 +158,7 @@ test('TC-G25-07 only verified full unlock grants access',()=>{
   assert.equal(product,'com.wqs.pocketrewind.full_unlock')
   for(const status of ['verified','restored']){
     const p=workshop(),db=memory()
-    assert.deepEqual(start(p,'clock-1'),{ok:false,reason:'paywall_required'})
+    assert.deepEqual(start(p,'camera-1'),{ok:false,reason:'paywall_required'})
     entitlement(p,'offline',product)
     assert.equal(p.retryAvailable,true)
     assert.equal(p.isPro,false)
@@ -168,7 +169,7 @@ test('TC-G25-07 only verified full unlock grants access',()=>{
     assert.equal(p.retryAvailable,false)
     save(db,p)
     const q=load(db)
-    assert.equal(begin('clock-1',q).stage,'diagnostic')
+    assert.equal(begin('camera-1',q).stage,'diagnostic')
     entitlement(q,'revoked',product)
     assert.equal(q.isPro,false)
   }
@@ -195,4 +196,96 @@ test('TC-G25-09 complete native language matrix',()=>{
       assert.doesNotMatch(v,/\b(TODO|TBD)\b/i)
     }
   }
+})
+
+import {dailyContract,streak,guided,epilogueUnlocked} from '../engine/repairEngine.js'
+import {stories,epilogues} from '../engine/stories.js'
+
+test('v1 progress survives the upgrade, including previously paid clocks',()=>{
+  const db=memory()
+  const legacy={schemaVersion:1,installedAt:200,reviewAt:1234,completedContracts:['clock-3','radio-1'],
+    discoveredParts:['belt','gear'],language:'fr',isPro:true,retryAvailable:false,audio:false,haptics:false,
+    mat:2,hideName:false,name:'Mia',trained:true,reduced:true}
+  save(db,legacy)
+  const p=load(db,999)
+  assert.deepEqual(p,{...legacy,schemaVersion:2,mode:'cozy',music:true,dailyDone:[],lettersRead:[]})
+  assert.deepEqual(JSON.parse(db.getItem()),p)
+  save(db,{...p,mode:'master',lettersRead:['clock-3'],dailyDone:['2026-07-16'],music:false})
+  assert.deepEqual(load(db),JSON.parse(db.getItem()))
+  save(db,{...legacy,mat:-4,language:'?',completedContracts:['clock-3','no-such-job']})
+  assert.deepEqual(load(db).completedContracts,['clock-3'])
+  assert.equal(load(db).isPro,true)
+})
+test('every language has a complete neighborhood and 30 distinct letters and replies',()=>{
+  const all=new Set()
+  assert.deepEqual(Object.keys(stories).sort(),Object.keys(languages).sort())
+  for(const lang in languages){
+    const customers=stories[lang]
+    assert.deepEqual(Object.keys(customers).sort(),Object.keys(devices).sort())
+    assert.equal(new Set(Object.values(customers).map(n=>n.name)).size,10)
+    assert.ok(epilogues[lang].length>35)
+    all.add(epilogues[lang])
+    for(const [id,n] of Object.entries(customers)){
+      assert.ok(messages[lang][id+'Fail'].trim())
+      for(const field of [n.name,n.memory,n.role])assert.match(field,/\S/)
+      assert.equal(n.letters.length,3)
+      for(const pair of n.letters){
+        assert.equal(pair.length,2)
+        for(const body of pair){
+          assert.ok(body.trim().length>=10)
+          assert.doesNotMatch(body,/\b(TODO|TBD)\b|[<>]/i)
+          all.add(body)
+        }
+      }
+    }
+  }
+  assert.equal(all.size,610)
+})
+test('master requires a power test, then diagnosis and in-band tuning before closure',()=>{
+  const p={...workshop(),mode:'master',isPro:true}
+  const tuned=[]
+  for(const c of contracts){
+    const j=begin(c.id,p)
+    assert.equal(guided(j),false)
+    reject(j,'test_first','screw',0,'screwdriver')
+    reject(j,'unavailable','calibrate',1)
+    open(j)
+    for(const f of j.faults)for(const tool of f.tools)step(j,'part',f.id,tool)
+    if(j.stage==='calibration'){
+      tuned.push(j.id)
+      reject(j,'untuned','cover')
+      for(const value of [null,NaN,0,100,j.calibration-6,j.calibration+6])reject(j,'untuned','calibrate',value)
+      step(j,'calibrate',j.calibration+5)
+      reject(j,'unavailable','calibrate',j.calibration)
+    }
+    assert.equal(j.stage,'reassemble')
+    assert.equal(epilogueUnlocked(p),false)
+    step(j,'cover');screws(j);step(j,'power')
+  }
+  assert.deepEqual(tuned,['clock-3','camera-3','radio-3','turntable-3','musicbox-3'])
+  assert.equal(epilogueUnlocked(p),true)
+})
+test('daily combinations are deterministic, paid, solvable and independent of the book',()=>{
+  const p=workshop(),seen=new Set()
+  for(const bad of ['2026-02-29','today','',null])assert.throws(()=>dailyContract(bad),RangeError)
+  assert.deepEqual(start(p,'daily-2026-12-27'),{ok:false,reason:'paywall_required'})
+  entitlement(p,'restored',product)
+  for(let i=0;i<366;i++){
+    const date=new Date(Date.UTC(2024,0,1+i)).toISOString().slice(0,10)
+    const c=dailyContract(date)
+    assert.deepEqual(c,dailyContract(date))
+    assert.ok([2,3].includes(c.faults.length))
+    assert.equal(new Set(c.faults.map(f=>f.id)).size,c.faults.length)
+    for(const f of c.faults)assert.ok(devices[c.device].includes(f.id))
+    seen.add(c.device)
+    finish(begin(c.id,p))
+    assert.equal(p.dailyDone.at(-1),date)
+  }
+  assert.equal(seen.size,10)
+  finish(begin('daily-2024-12-31',p))
+  assert.equal(p.dailyDone.length,366)
+  assert.deepEqual(p.completedContracts,[])
+  assert.equal(streak(p.dailyDone,'2025-01-01'),366)
+  assert.equal(streak(p.dailyDone,'2025-01-02'),0)
+  assert.equal(streak(['2026-12-25','2026-12-27'],'2026-12-27'),1)
 })

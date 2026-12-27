@@ -131,3 +131,24 @@ void housings(){
   });
  }
 }
+
+// Four matched views per machine. Straight-on front coordinates are also
+// animation anchors, so there is deliberately no additional camera scale.
+void expansionSprites(bool onlyBare){
+ const char* names[]={"handheld","turntable","musicbox","pager"};
+ void (*build[])(Frame)={bench::handheld,bench::turntable,bench::musicbox,bench::pager};
+ for(int i=0;i<4;i++){
+  string name=names[i];
+  sprite(name+"-bare",800,740,1,[&](Frame t){bench::service(t,i,true,true);});
+  if(onlyBare)continue;
+  sprite(name,484,348,.43,[&](Frame t){
+   build[i](t.at(i==3?42:28,22,65).pitch(.23f).yaw(-.26f));
+  });
+  sprite(name+"-front",840,768,1,[&](Frame t){build[i](t);});
+  for(bool open:{false,true})
+   sprite(name+(open?"-inside":"-lid"),800,740,1,[&](Frame t){bench::service(t,i,open);});
+ }
+ if(onlyBare)return;
+ sprite("cassette-inside",800,740,1,[](Frame t){mechanism(t.at(0,0,133),true);});
+ sprite("cassette-lid",800,740,1,[](Frame t){backplate(t.at(0,0,53));});
+}

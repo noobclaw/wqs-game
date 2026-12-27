@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        shop.request("sync")
         web.evaluateJavascript("window.workshopPause?.(false)", null)
     }
     override fun onDestroy() {

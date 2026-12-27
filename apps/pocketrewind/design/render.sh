@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Run with: zsh render.sh [icons|ui|sheet|1|2|3|4]
+# Run with: zsh render.sh [sprites|v2|bare|housings|icons|ui|sheet|1|2|3|4]
+# sprites rebuilds the complete offline set. v2 only rebuilds the expansion layers.
 set -eu
 cd "${0:A:h}"
 export TMPDIR="$PWD"
