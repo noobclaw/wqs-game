@@ -79,7 +79,7 @@
 "kitchen" = "Kitchen & Cooking";
 "school" = "School & Campus";
 "fantasy" = "Myths & Fantasy";
-"catalog" = "16 decks / 1,920 words";
+"catalog" = "18 decks / 2,160 words";
 "lightning" = "Lightning";
 "classic" = "Classic";
 "extra" = "Extra Time";
@@ -90,3 +90,7 @@
 "taboo_help" = "Give clues without saying either word in red.";
 "party_music" = "Party Music";
 "reduce_motion" = "Reduce Motion";
+"awkward" = "Awkward Moments";
+"impressions" = "Impressions";
+"streak" = "Best streak";
+"on_fire" = "On fire";

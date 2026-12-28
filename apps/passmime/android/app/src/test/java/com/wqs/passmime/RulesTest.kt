@@ -22,6 +22,28 @@ class RulesTest {
         assertEquals(listOf("Cat","Dog","Bird"),g.results.map { it.card.word })
         assertEquals(listOf(Outcome.CORRECT,Outcome.PASSED,Outcome.CORRECT),g.results.map { it.outcome })
     }
+    @Test fun streaks() {
+        val g = active("A","B")
+        assertEquals(0,g.currentStreak)
+        assertEquals(0,g.bestStreak)
+        for (n in 1..4) {
+            g.answer(Outcome.CORRECT)
+            assertEquals(n,g.currentStreak)
+            assertEquals(n,g.bestStreak)
+            assertEquals(n >= 3,g.onStreak)
+        }
+        g.pause()
+        g.answer(Outcome.PASSED)
+        assertEquals(4,g.currentStreak)
+        g.resume()
+        g.answer(Outcome.PASSED)
+        assertEquals(0,g.currentStreak)
+        assertFalse(g.onStreak)
+        assertEquals(4,g.bestStreak)
+        g.answer(Outcome.CORRECT)
+        assertEquals(1,g.currentStreak)
+        assertEquals(4,g.bestStreak)
+    }
     @Test fun tiltHysteresis() {
         val t = TiltClassifier()
         val result = listOf(t.feed(55.0,0),t.feed(60.0,100),t.feed(55.0,800),t.feed(0.0,900),t.feed(52.0,1650))
@@ -108,10 +130,10 @@ class RulesTest {
         assertEquals(family,store.load())
     }
     @Test fun unlockAndRestore() {
-        val features = listOf("animals","food","sports","movies","music","travel","feelings","space",
-            "history", "professions", "inventions", "nature", "festivals", "kitchen", "school", "fantasy", "custom","teams","dual")
+        val features = listOf("animals","food","sports","awkward","movies","music","travel","feelings","space",
+            "history", "professions", "inventions", "nature", "festivals", "kitchen", "school", "fantasy", "impressions", "custom","teams","dual")
         val free = Access()
-        assertEquals(listOf("animals","food","sports"),features.filter(free::allows))
+        assertEquals(listOf("animals","food","sports","awkward"),features.filter(free::allows))
         assertFalse(free.reconcile(listOf("unknown")).unlocked)
         val paid = free.reconcile(listOf("com.wqs.passmime.full_unlock"))
         assertEquals(features,features.filter(paid::allows))
@@ -227,9 +249,9 @@ class RulesTest {
     @Test fun translations() {
         val json = java.io.File("src/main/assets/decks.json").readText()
         val catalog = Json.decodeFromString<Catalog>(json)
-        assertEquals(16,catalog.decks.size)
+        assertEquals(18,catalog.decks.size)
         assertEquals(11,languages.size)
-        assertEquals(listOf("animals","food","sports"),catalog.decks.filter { it.free }.map { it.id })
+        assertEquals(listOf("animals","food","sports","awkward"),catalog.decks.filter { it.free }.map { it.id })
         for (deck in catalog.decks) {
             assertEquals(deck.free,Access().allows(deck.id))
             assertTrue(Access(true).allows(deck.id))

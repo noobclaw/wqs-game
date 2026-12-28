@@ -86,6 +86,9 @@ struct GameEngine {
   private var beforePause = Phase.idle
   var current: Card? { order.isEmpty ? nil : order[cursor] }
   private(set) var correctCount = 0
+  private(set) var currentStreak = 0
+  private(set) var bestStreak = 0
+  var onStreak: Bool { currentStreak >= 3 }
   let untimed: Bool
   var lastTen: Bool { phase == .active && (1...10).contains(remaining) }
   var highScore: Bool { correctCount >= 8 }
@@ -132,7 +135,13 @@ struct GameEngine {
   mutating func resume() { if phase == .paused { phase = beforePause } }
   mutating func answer(_ outcome: Outcome) {
     guard phase == .active, let card = current else { return }
-    if outcome == .correct { correctCount += 1 }
+    if outcome == .correct {
+      correctCount += 1
+      currentStreak += 1
+      bestStreak = max(bestStreak, currentStreak)
+    } else {
+      currentStreak = 0
+    }
     results.append(Answer(card: card, outcome: outcome))
     cursor += 1
     if cursor == order.count {
@@ -185,7 +194,7 @@ struct Access {
   var unlocked = false
   var price: String?
   var message = ""
-  func allows(_ deck: String) -> Bool { unlocked || ["animals", "food", "sports"].contains(deck) }
+  func allows(_ deck: String) -> Bool { unlocked || ["animals", "food", "sports", "awkward"].contains(deck) }
   mutating func fetched(_ localizedPrice: String?) {
     price = localizedPrice
     message = localizedPrice == nil ? "error" : ""

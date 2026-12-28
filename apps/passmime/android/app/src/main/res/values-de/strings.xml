@@ -80,7 +80,7 @@
     <string name="pm_kitchen">Küche &amp; Kochen</string>
     <string name="pm_school">Schule &amp; Campus</string>
     <string name="pm_fantasy">Mythen &amp; Fantasie</string>
-    <string name="pm_catalog">16 Stapel / 1.920 Begriffe</string>
+    <string name="pm_catalog">18 Stapel / 2.160 Begriffe</string>
     <string name="pm_lightning">Blitzrunde</string>
     <string name="pm_classic">Klassisch</string>
     <string name="pm_extra">Verlängerung</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">Gib Hinweise, ohne die beiden roten Wörter zu sagen.</string>
     <string name="pm_party_music">Partymusik</string>
     <string name="pm_reduce_motion">Bewegung reduzieren</string>
+    <string name="pm_awkward">Peinliche Momente</string>
+    <string name="pm_impressions">Imitationen</string>
+    <string name="pm_streak">Beste Serie</string>
+    <string name="pm_on_fire">In Hochform</string>
 </resources>

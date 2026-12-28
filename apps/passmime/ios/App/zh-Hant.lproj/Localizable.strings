@@ -79,7 +79,7 @@
 "kitchen" = "廚房百寶";
 "school" = "校園時光";
 "fantasy" = "奇幻傳說";
-"catalog" = "16 套卡包 / 1,920 題";
+"catalog" = "18 套卡包 / 2,160 題";
 "lightning" = "閃電快猜";
 "classic" = "經典模式";
 "extra" = "歡樂加時";
@@ -90,3 +90,7 @@
 "taboo_help" = "提示時不能說出紅底的兩個詞。";
 "party_music" = "派對音樂";
 "reduce_motion" = "減少動態效果";
+"awkward" = "尷尬瞬間";
+"impressions" = "模仿秀";
+"streak" = "最高連對";
+"on_fire" = "連對中";

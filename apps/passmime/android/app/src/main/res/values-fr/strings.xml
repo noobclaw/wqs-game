@@ -80,7 +80,7 @@
     <string name="pm_kitchen">En cuisine</string>
     <string name="pm_school">Vie scolaire</string>
     <string name="pm_fantasy">Mythes et légendes</string>
-    <string name="pm_catalog">16 paquets / 1 920 mots</string>
+    <string name="pm_catalog">18 paquets / 2 160 mots</string>
     <string name="pm_lightning">Éclair</string>
     <string name="pm_classic">Classique</string>
     <string name="pm_extra">Prolongation</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">Faites deviner sans prononcer les deux mots en rouge.</string>
     <string name="pm_party_music">Musique de fête</string>
     <string name="pm_reduce_motion">Réduire les animations</string>
+    <string name="pm_awkward">Moments gênants</string>
+    <string name="pm_impressions">Imitations</string>
+    <string name="pm_streak">Meilleure série</string>
+    <string name="pm_on_fire">En feu</string>
 </resources>

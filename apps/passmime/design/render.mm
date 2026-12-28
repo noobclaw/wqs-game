@@ -728,10 +728,43 @@ void toy(Surface &s,P p,int k){
   s.bevel(max(len(moon)-85,68-len(moon-P{39,-31})),z+26,15,pearl);
   sparkle(s,p,251,376,96,.15);sparkle(s,p,846,479,66);sparkle(s,p,795,241,48);break;
  }
-
+ case 18:{ // Blushing face, sidelong glance and a raised glassy sweat drop
+  P a=q-P{-18,36}, e={fabsf(a.x),a.y};
+  float d=len(a)-373;
+  s.bevel(d,z,176,0xffad54);
+  s.bevel(oval(e-P{233,74},80,49),z+10,16,0xf65b5f,Satin);
+  s.bevel(oval(e-P{133,-31},84,99),z+31,40,pearl);
+  s.ball(a+P{41,3},a.x<0?-133:133,-31,40,57,z+34,ink);
+  s.ball(a+P{50,19},a.x<0?-133:133,-31,12,13,z+59,white);
+  s.bevel(arcSmile(at(e,129,-180,.28),60,11,17),z+19,13,0x733037);
+  s.bevel(box(P{a.x,a.y-168+17*sinf(a.x*.046f)},115,20,19),z+21,16,0x802639);
+  P drop=at(q,284,-244,-.28);
+  float w=100*sm(-194,26,drop.y);
+  float tear=blend(len(drop)-99,segment(drop,P{0,-155},P{0,0})-w-6,25);
+  s.bevel(tear,422-.0014f*dot(drop,drop),73,0x25bbfc);
+  s.ball(drop,-36,-35,16,29,424,0xd4ffff);
+  break;
+ }
+ case 19:{ // Teal disguise spectacles with brass rims and a curled moustache
+  P a=b-P{214,-76};
+  float rim=fabsf(len(a)-168);
+  s.bevel(rim-42,z,32,0x105477);
+  s.bevel(rim-22,z+18,20,gold,Gold);
+  s.bevel(box(b-P{423,-101},41,53,29),z+24,22,0x168fa7);
+  s.ball(b,426,-100,18,18,z+47,gold,Gold);
+  s.bevel(arcSmile(-q-P{0,61},57,35,33),z+33,23,0x168fa7);
+  s.bevel(arcSmile(-a-P{0,-18},72,58,25),z+5,20,ink);
+  s.bevel(box(at(b,218,-307,-.195),147,45,42),z+36,37,ink);
+  P curl=at(b,160,230,.29);
+  float lip=oval(curl,191,98);
+  float tip=max(len(b-P{259,188})-142,99-len(b-P{274,138}));
+  s.bevel(blend(lip,max(tip,135-b.y),44),z+40,72,0x372842);
+  s.ball(q,0,77,138,134,351,red,Ceramic,.88);
+  break;
+ }
  }
 }
-CGImageRef charms[10]={};
+CGImageRef charms[20]={};
 void sticker(int k,float x,float y,float size){
  if(!charms[k]){
   int n=k==9?720:k==8?480:300;
@@ -746,6 +779,7 @@ void primary(float x,float y,float w,Str title,Str symbol=nil){
  float width=label(title,cx+(symbol?13:0),y+27.5,19,heavy,white);
  if(symbol)glyph(symbol,cx-width/2-7,y+28,15,white,strong);
 }
+constexpr int deckArt[]={0,1,2,18,3,4,5,6,7,10,11,12,13,14,15,16,17,19};
 void home(){
  Canvas page(390,844);linen();status();
  label(@"Pass & Mime",20,77,32,black,textColor,0,-.85);
@@ -757,9 +791,9 @@ void home(){
  rect(232,111,139,29,14.5,0xffe3d8);
  glyph(@"lock.fill",248,125.5,11,brick);
  label(@"Unlock All",310,125,13,strong,brick);
- Str names[]={@"Animals",@"Food",@"Sports",@"Movies",@"Music",@"Travel",@"Feelings",@"Space"};
- Str zh[]={@"动物",@"美食",@"运动",@"电影",@"音乐",@"旅行",@"心情",@"太空"};
- int colors[]={0xffe7bd,0xffe0ce,0xffdac8,0xe2defc,0xeddcff,0xd6edfe,0xffeac2,0xd4f1f8};
+ Str names[]={@"Animals",@"Food",@"Sports",@"Awkward Moments",@"Movies",@"Music",@"Travel",@"Feelings",@"Space"};
+ Str zh[]={@"动物",@"美食",@"运动",@"尴尬瞬间",@"电影",@"音乐",@"旅行",@"心情",@"太空"};
+ int colors[]={0xffe7bd,0xffe0ce,0xffdac8,0xffdadb,0xe2defc,0xeddcff,0xd6edfe,0xffeac2,0xd4f1f8};
  for(int k=0;k<8;k++){
   push();translate(18+(k%2)*182,151+(k/2)*132);
   card(0,0,172,124,21);
@@ -767,14 +801,14 @@ void home(){
   [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1,1,170,122) xRadius:20 yRadius:20]addClip];
   auto glow=[[NSGradient alloc]initWithStartingColor:color(colors[k],.93) endingColor:color(white,0)];
   [glow drawFromCenter:NSMakePoint(87,40) radius:7 toCenter:NSMakePoint(87,40) radius:78 options:NSGradientDrawsBeforeStartingLocation];pop();
-  sticker(k,86,45,k==5?89:k==7?92:82);
-  if(k<3){
+  sticker(deckArt[k],86,45,deckArt[k]==5?89:82);
+  if(k<4){
    rect(9,10,40,18,9,0xe2f5e9);label(@"FREE",29,19,10,heavy,deepGreen);
   }else{
    rect(9,10,42,18,9,0xf3f0ee);glyph(@"lock.fill",19,19,8,0x68605d);
    label(@"Pro",35,19,10,heavy,0x685f58);
   }
-  label(names[k],86,90,18,heavy,textColor,.5,-.2);
+  label(names[k],86,90,k==3?15:18,heavy,textColor,.5,-.2);
   label(zh[k],86,109,12,medium,muted);
   pop();
  }
@@ -787,13 +821,17 @@ void home(){
 }
 void game(){
  Canvas page(844,390); linen(844,390);
- card(365,26,114,52,26);
+ push();translate(-32,0);
+ card(365,26,178,52,26);
  dotAt(392,52,21,0xf5eae1);dotAt(392,52,17.6,white);
  push();CGContextSetLineWidth(gc(),3.6);CGContextSetStrokeColorWithColor(gc(),color(coral).CGColor);
  CGContextSetLineCap(gc(),kCGLineCapRound);
  CGContextAddArc(gc(),392,52,19.4,-M_PI_2,M_PI*(47./30-.5),0);CGContextStrokePath(gc());pop();
  label(@"0:47",392,52,13,heavy);
  glyph(@"checkmark.circle.fill",433,52,17,green);label(@"6",458,52,21,heavy);
+ gradient(477,36,56,32,0xffdf69,0xff9963,50,16);
+ label(@"🔥 4",505,52,16,heavy,0x792200);
+ pop();
  label(@"Elephant",422,147,76,black,textColor,.5,-1.9);
  label(@"Elefante",422,212,32,semi,0x535663);
  for(int i=0;i<2;i++){
@@ -863,7 +901,9 @@ void summary(){
  rect(0,0,792,844,0,0xe7ded3);
  screenAt(0);
  label(@"Round complete",20,76,26,heavy,textColor,0,-.6);closeControl();
- confetti(195,145,.81);sticker(8,195,146,99);
+ gradient(118,104,154,30,0xffdf69,0xff9963,50,15);
+ label(@"🔥 Best streak 4",195,119,15,heavy,0x792200);
+ confetti(195,166,.63);sticker(8,195,166,74);
  rect(47,198,296,46,23,white);badgeMark(73,221,true);badgeMark(218,221,false);
  label(@"8 Correct",134,221,19,heavy,deepGreen);
  label(@"·",194,220,21,strong,0xa29b8e);
@@ -907,7 +947,7 @@ void paywall(){
  label(@"Play Forever.",195,302,33,black,textColor,.5,-.7);
  label(@"Zero Ads.",195,339,33,black,coral,.5,-.7);
  card(18,388,354,221,24);
- Str names[]={@"16 Decks / 1,920 Words",@"Unlimited Custom Decks",@"11×11 Bilingual Mode",@"Team Scoreboard"};
+ Str names[]={@"18 Decks / 2,160 Words",@"Unlimited Custom Decks",@"11×11 Bilingual Mode",@"Team Scoreboard"};
  Str symbols[]={@"square.grid.2x2.fill",@"plus.circle.fill",@"globe",@"person.2.fill"};
  int tints[]={coral,0x8c60d6,0x3087b1,0x188456};
  for(int i=0;i<4;i++){
@@ -934,7 +974,7 @@ void settings(){
   label(titles[i],76,y-(i==1?10:0),i==5?15.5:16,strong,textColor,0);
   if(i==0)label(@"English",327,y,15,medium,muted,1);
   if(i==1)label(@"https://bigpump.cc/privacy/",76,y+12,14,normalWeight,0x465777,0,0,false);
-  if(i==2||i==3||i>=7)switchControl(330,y,i<7);
+  if(i==2||i==3||i>=7)switchControl(330,y,i<8);
   else if(i==4)label(@"Medium",347,y,15,medium,muted,1);
   else glyph(i==1?@"arrow.up.right":@"chevron.right",348,y,12,0x8f8c89);
  }
@@ -964,20 +1004,21 @@ void purchaseBoard(){
  board.write("ui_04_paywall_settings.png");
 }
 const char *badgeFiles[]={"animals","food","sports","movies","music","travel","feelings","space","star","masks",
-  "history","professions","inventions","nature","festivals","kitchen","school","fantasy"};
+  "history","professions","inventions","nature","festivals","kitchen","school","fantasy","awkward","impressions"};
+
 // Review the exported pixels at the same scale, in runtime catalog order.
 void badgeSheet(){
- Canvas page(916,944,2);
- linen(916,944);
+ Canvas page(916,1152,2);
+ linen(916,1152);
  label(@"Pass & Mime",32,47,32,black,textColor,0,-.85);
- label(@"16 decks    /    1,920 prompts    /    11 languages",884,49,16,strong,muted,1);
- Str names[]={@"Animals",@"Food",@"Sports",@"Movies",@"Music",@"Travel",@"Feelings",@"Space",
+ label(@"18 decks    /    2,160 prompts    /    11 languages",884,49,16,strong,muted,1);
+ Str names[]={@"Animals",@"Food",@"Sports",@"Awkward Moments",@"Movies",@"Music",@"Travel",@"Feelings",@"Space",
               @"History & Landmarks",@"Professions",@"Inventions",@"Nature & Weather",
-              @"World Festivals",@"Kitchen & Cooking",@"School & Campus",@"Myths & Fantasy"};
- for(int i=0;i<16;i++){
+              @"World Festivals",@"Kitchen & Cooking",@"School & Campus",@"Myths & Fantasy",@"Impressions"};
+ for(int i=0;i<std::size(deckArt);i++){
   push();translate(32+i%4*216,90+i/4*208);
   card(0,0,204,194,24);
-  NSString *path=[NSString stringWithFormat:@"badges/%s.png",badgeFiles[i<8?i:i+2]];
+  NSString *path=[NSString stringWithFormat:@"badges/%s.png",badgeFiles[deckArt[i]]];
   auto image=[[NSBitmapImageRep alloc] initWithData:[NSData dataWithContentsOfFile:path]];
   if(!image)abort();
   push();drop(6,10,.18,0x642c1c);picture(image.CGImage,28,6,148);pop();
@@ -999,7 +1040,7 @@ void exportGameArt(){
  NSBitmapImageRep *grain=[[NSBitmapImageRep alloc] initWithCGImage:tile];
  if(![[grain representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@"badges/linen.png" atomically:YES])abort();
  CGImageRelease(tile);
- for(int k=0;k<18;k++){
+ for(int k=0;k<std::size(badgeFiles);k++){
   auto pixels=render(3,512,3,[=](Surface &s,P p){toy(s,p,k);});
   auto image=raster(pixels,512,512);
   NSBitmapImageRep *bitmap=[[NSBitmapImageRep alloc] initWithCGImage:image];

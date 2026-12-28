@@ -166,7 +166,7 @@ struct Hub: View {
       }
     } label: {
       VStack(spacing: 0) {
-        Badge(d.id, i == 5 || i == 7 ? 89 : 82).frame(height: 83)
+        Badge(d.id, d.id == "travel" || d.id == "space" ? 89 : 82).frame(height: 83)
         Text(l(d.id)).font(rounded(18)).lineLimit(1).minimumScaleFactor(0.55)
         Text(tr(d.id, sub)).lineLimit(1).minimumScaleFactor(0.55).font(rounded(12, .medium)).foregroundStyle(.secondary)
       }.frame(maxWidth: .infinity, minHeight: 132)

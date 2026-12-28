@@ -58,6 +58,11 @@ class GameEngine(cards: List<Card>, duration: Int, private var seed: Int) {
     val current get() = order.getOrNull(cursor)
     var correctCount = 0
         private set
+    var currentStreak = 0
+        private set
+    var bestStreak = 0
+        private set
+    val onStreak get() = currentStreak >= 3
     val untimed = duration == 0
     val lastTen get() = phase == Phase.ACTIVE && remaining in 1..10
     val highScore get() = correctCount >= 8
@@ -95,7 +100,13 @@ class GameEngine(cards: List<Card>, duration: Int, private var seed: Int) {
     fun answer(outcome: Outcome) {
         if (phase != Phase.ACTIVE) return
         val card = current ?: return
-        if (outcome == Outcome.CORRECT) correctCount++
+        if (outcome == Outcome.CORRECT) {
+            correctCount++
+            currentStreak++
+            bestStreak = maxOf(bestStreak,currentStreak)
+        } else {
+            currentStreak = 0
+        }
         answers.add(Answer(card,outcome))
         if (++cursor == order.size) {
             cursor = 0
@@ -139,7 +150,7 @@ data class Practice(val step: Int = 1, val got: Boolean = false) {
     }
 }
 data class Access(val unlocked: Boolean = false, val price: String? = null, val message: String = "") {
-    fun allows(deck: String) = unlocked || deck in listOf("animals","food","sports")
+    fun allows(deck: String) = unlocked || deck in listOf("animals","food","sports","awkward")
     fun fetched(local: String?) = copy(price = local, message = if (local == null) "error" else "")
     fun reconcile(ids: List<String>) = copy(unlocked = PRODUCT in ids, message = if (PRODUCT in ids) "owned" else "none")
 }

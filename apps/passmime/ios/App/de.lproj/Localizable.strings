@@ -79,7 +79,7 @@
 "kitchen" = "Küche & Kochen";
 "school" = "Schule & Campus";
 "fantasy" = "Mythen & Fantasie";
-"catalog" = "16 Stapel / 1.920 Begriffe";
+"catalog" = "18 Stapel / 2.160 Begriffe";
 "lightning" = "Blitzrunde";
 "classic" = "Klassisch";
 "extra" = "Verlängerung";
@@ -90,3 +90,7 @@
 "taboo_help" = "Gib Hinweise, ohne die beiden roten Wörter zu sagen.";
 "party_music" = "Partymusik";
 "reduce_motion" = "Bewegung reduzieren";
+"awkward" = "Peinliche Momente";
+"impressions" = "Imitationen";
+"streak" = "Beste Serie";
+"on_fire" = "In Hochform";

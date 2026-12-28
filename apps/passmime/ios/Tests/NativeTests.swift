@@ -47,6 +47,8 @@
       XCTAssertEqual(tr("animals", "ar"), "الحيوانات")
       XCTAssertEqual(tr("settings", "zh-Hant"), "設定")
       XCTAssertEqual(tr("settings", "pt-BR"), "Ajustes")
+      XCTAssertEqual(glows.count, Hub.decks.count)
+      for deck in Hub.decks { XCTAssertNotNil(Badge.images[deck.id]) }
       for lang in languages {
         let path = try XCTUnwrap(Bundle.main.path(forResource: lang, ofType: "lproj"))
         let dict =
@@ -54,7 +56,7 @@
             from: Data(
               contentsOf: URL(fileURLWithPath: path).appendingPathComponent("Localizable.strings")),
             format: nil) as? [String: String]
-        XCTAssertEqual(dict?.count, 92)
+        XCTAssertEqual(dict?.count, 96)
       }
     }
   }

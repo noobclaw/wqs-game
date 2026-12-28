@@ -97,6 +97,7 @@ class Hub(val activity: MainActivity) {
     var phase by mutableStateOf(Phase.IDLE)
     var clock by mutableIntStateOf(0)
     var card by mutableStateOf<Card?>(null)
+    var streak by mutableIntStateOf(0)
     var points by mutableIntStateOf(0)
     var flash by mutableStateOf<Outcome?>(null)
     var flashId by mutableIntStateOf(0)
@@ -131,6 +132,7 @@ class Hub(val activity: MainActivity) {
         phase = game.phase
         clock = if (phase == Phase.COUNTDOWN) game.countdown else game.remaining
         points = game.correctCount
+        streak = if (game.onStreak) game.currentStreak else 0
         card = game.current
     }
     fun pause() {
@@ -146,7 +148,11 @@ class Hub(val activity: MainActivity) {
         } else return
         flash = result
         flashId++
-        play(if (result == Outcome.CORRECT) "win" else "skip")
+        play(when {
+            result == Outcome.PASSED -> "skip"
+            page == Page.GAME && game.onStreak -> "streak"
+            else -> "win"
+        })
     }
     fun endFreePlay() {
         game.endFreePlay()

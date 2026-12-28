@@ -79,7 +79,7 @@
 "kitchen" = "In cucina";
 "school" = "Vita scolastica";
 "fantasy" = "Miti e fantasia";
-"catalog" = "16 mazzi / 1.920 parole";
+"catalog" = "18 mazzi / 2.160 parole";
 "lightning" = "Lampo";
 "classic" = "Classica";
 "extra" = "Tempo extra";
@@ -90,3 +90,7 @@
 "taboo_help" = "Dai indizi senza dire nessuna delle due parole in rosso.";
 "party_music" = "Musica da festa";
 "reduce_motion" = "Riduci movimento";
+"awkward" = "Che imbarazzo!";
+"impressions" = "Imitazioni";
+"streak" = "Miglior serie";
+"on_fire" = "Inarrestabile";

@@ -80,7 +80,7 @@
     <string name="pm_kitchen">キッチンと料理</string>
     <string name="pm_school">学校生活</string>
     <string name="pm_fantasy">神話と幻想</string>
-    <string name="pm_catalog">16デッキ・1,920問</string>
+    <string name="pm_catalog">18デッキ・2,160問</string>
     <string name="pm_lightning">電光石火</string>
     <string name="pm_classic">クラシック</string>
     <string name="pm_extra">たっぷり</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">赤く表示された2つの言葉を使わずに説明しよう。</string>
     <string name="pm_party_music">パーティー音楽</string>
     <string name="pm_reduce_motion">視差効果を減らす</string>
+    <string name="pm_awkward">気まずい瞬間</string>
+    <string name="pm_impressions">ものまね</string>
+    <string name="pm_streak">最高連続正解</string>
+    <string name="pm_on_fire">絶好調</string>
 </resources>

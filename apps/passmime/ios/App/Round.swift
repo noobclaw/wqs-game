@@ -1,6 +1,22 @@
 import StoreKit
 import SwiftUI
 
+private struct CountdownNumber: View {
+  let number: Int
+  let animate: Bool
+  @State private var settled = false
+
+  var body: some View {
+    Text("\(number)").font(rounded(100, .black)).foregroundStyle(Color.coral)
+      .scaleEffect(animate && !settled ? 0.64 : 1)
+      .onAppear {
+        if animate {
+          withAnimation(.spring(response: 0.34, dampingFraction: 0.52)) { settled = true }
+        }
+      }
+  }
+}
+
 extension Hub {
   func start(again: Bool = false) {
     guard shop.access.allows(custom == nil ? deck.id : "custom") else {
@@ -39,7 +55,8 @@ extension Hub {
     }
     flash = outcome
     flashID += 1
-    play(outcome == .correct ? "win" : "skip")
+    let celebrating = route == .game && engine.onStreak
+    play(outcome == .passed ? "skip" : (celebrating ? "streak" : "win"))
   }
   func finish() {
     play(engine.highScore ? "fanfare" : "bell")
@@ -83,6 +100,19 @@ extension Hub {
       zone(true)
     }.environment(\.layoutDirection, .leftToRight)
   }
+  func streakPill(_ count: Int, medal: Bool = false) -> some View {
+    let label = l(medal ? "streak" : "on_fire")
+    return HStack(spacing: 4) {
+      Text("🔥")
+      if medal { Text(label) }
+      Text("\(count)").monospacedDigit()
+    }.font(rounded(16)).lineLimit(1).minimumScaleFactor(0.65)
+      .padding(.horizontal, 10).frame(height: 32)
+      .foregroundStyle(Color(0x792200))
+      .background(LinearGradient(colors: [Color(0xffdf69), Color(0xff9963)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule())
+      .accessibilityElement(children: .ignore).accessibilityLabel(label + " \(count)")
+  }
   var clock: some View {
     Button {
       engine.pause()
@@ -102,6 +132,7 @@ extension Hub {
         }
         Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.emerald)
         Text("\(engine.correctCount)").font(rounded(21))
+        if engine.onStreak { streakPill(engine.currentStreak) }
       }.padding(.vertical, 6).padding(.horizontal, 10).surface(26)
     }.accessibilityIdentifier("pause")
   }
@@ -137,30 +168,31 @@ extension Hub {
       case .countdown(let n):
         VStack {
           if !board.totals.isEmpty { Text(l("team") + " \(board.turn+1)") }
-          Text("\(n)").font(rounded(100, .black)).foregroundStyle(Color.coral)
+          CountdownNumber(number: n, animate: animate).id(n)
         }
       case .active:
         if animate && engine.lastTen { Heartbeat().id(engine.remaining) }
-        if let current = engine.current {
-          ZStack {
-            if animate && flash == .passed, let outgoing {
-              TurnCard(old: clue(outgoing), new: clue(current)).id(flashID)
-            } else if animate && flash == .correct {
-              BounceCard(content: clue(current)).id(flashID)
-            } else {
-              clue(current)
-            }
-          }.padding(.top, 65).padding(.bottom, 5).allowsHitTesting(false)
-        }
-        if animate && flash == .correct { PartyShower(stars: false).id(flashID) }
-        zones
-        VStack {
+        VStack(spacing: 5) {
           HStack {
             clock
             if engine.untimed { endButton }
-          }
-          Spacer()
-        }.padding(.top, 8)
+          }.padding(.top, 8)
+          ZStack {
+            if let current = engine.current {
+              ZStack {
+                if animate && flash == .passed, let outgoing {
+                  TurnCard(old: clue(outgoing), new: clue(current)).id(flashID)
+                } else if animate && flash == .correct {
+                  BounceCard(content: clue(current)).id(flashID)
+                } else {
+                  clue(current)
+                }
+              }.allowsHitTesting(false)
+            }
+            zones
+          }.clipped()
+        }
+        if animate && flash == .correct { PartyShower(stars: false).id(flashID) }
       case .paused:
         VStack(spacing: 22) {
           Text(l("paused")).font(rounded(32))
@@ -190,6 +222,9 @@ extension Hub {
   var summary: some View {
     VStack(spacing: 10) {
       heading(l("complete"))
+      if engine.bestStreak >= 3 {
+        streakPill(engine.bestStreak, medal: true).accessibilityIdentifier("best-streak")
+      }
       ZStack {
         Confetti()
         Badge("star", 99)

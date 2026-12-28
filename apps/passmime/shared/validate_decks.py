@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LANGS = "en zh-Hans zh-Hant ja ko de fr es pt-BR it ar".split()
 QUALS = ["", "-b+zh+Hans", "-b+zh+Hant", "-ja", "-ko", "-de", "-fr", "-es", "-pt-rBR", "-it", "-ar"]
-DECKS = "animals food sports movies music travel feelings space history professions inventions nature festivals kitchen school fantasy".split()
+DECKS = "animals food sports awkward movies music travel feelings space history professions inventions nature festivals kitchen school fantasy impressions".split()
 
 
 def require(condition, message):
@@ -92,10 +92,10 @@ def validate():
     data = json.loads(identical("shared/decks/decks.json", "assets"), object_pairs_hook=distinct)
     require(data["schemaVersion"] == 1 and [d["id"] for d in data["decks"]] == DECKS, "schema or deck order")
     all_words = {lang: set() for lang in LANGS}
-    total = 0
+    total = forbidden = 0
     for i, deck in enumerate(data["decks"]):
         words = deck["words"]
-        require(deck["free"] is (i < 3) and len(words) == 120, deck["id"])
+        require(deck["free"] is (i < 4) and len(words) == 120, deck["id"])
         for index, word in enumerate(words):
             where = f"{deck['id']}[{index}]"
             require(set(word) == set(LANGS) | {"taboo"}, where)
@@ -106,10 +106,11 @@ def validate():
                 all_words[lang].add(answer)
                 hints = word["taboo"][lang]
                 require(isinstance(hints, list) and len(hints) == 2, f"{where} {lang} taboo")
+                forbidden += len(hints)
                 require(len({answer, *(clean(h, lang) for h in hints)}) == 3,
                         f"{where} {lang} repeated taboo {hints}")
         total += len(words)
-    require(total == 1920 and sum(map(len, all_words.values())) == 21120, total)
+    require(total == 2160 and sum(map(len, all_words.values())) == 23760 and forbidden == 47520, total)
     keys = set()
     label_file = ROOT / "android/app/src/main/java/com/wqs/passmime/Labels.kt"
     labels = distinct(re.findall(r'"(\w+)" to R.string.pm_(\w+)', label_file.read_text()))
@@ -123,11 +124,11 @@ def validate():
         if lang == "en":
             keys = set(strings)
             require(labels == {k:k for k in keys}, "Compose label map")
-            require(len(keys) == 92 and set(DECKS + "taboo forbidden taboo_help kids party_music reduce_motion end_round classic extra lightning catalog".split()) <= keys, "UI key count")
+            require(len(keys) == 96 and set(DECKS + "streak on_fire taboo forbidden taboo_help kids party_music reduce_motion end_round classic extra lightning catalog".split()) <= keys, "UI key count")
         require(set(strings) == keys and strings == values, f"UI mismatch {lang}")
         for key, value in strings.items():
             require(clean(value, lang) != key + "_placeholder", key)
-    print(f"PASS 16 decks × 11 locales: {total} prompts, {total * len(LANGS)} translations, 42,240 forbidden words, 0 duplicate answers")
+    print(f"PASS 18 decks × 11 locales: {total} prompts, {total * len(LANGS)} translations, {forbidden:,} forbidden words, 0 duplicate answers")
     print(f"PASS iOS + Android: {len(keys)} keys × 11 locales each, 100% parity, 0 placeholders")
 
 
@@ -153,10 +154,10 @@ def assets():
         raw = zlib.decompress(compressed)
         require(tag == b"IEND" and len(raw) == 512 * 2049 and len(set(raw)) > 32, name)
         badges.add(hashlib.sha256(raw).digest())
-    require(len(badges) == 18, "Repeated badge")
+    require(len(badges) == 20, "Repeated badge")
     identical("design/badges/linen.png", "res/drawable-nodpi")
     sounds = set()
-    for sound in ["tick", "win", "skip", "bell", "fanfare", "bgm_party"]:
+    for sound in ["tick", "win", "streak", "skip", "bell", "fanfare", "bgm_party"]:
         source = f"shared/sounds/{sound}.wav"
         size = len(identical(source, "assets"))
         with wave.open(str(ROOT / source)) as wav:
@@ -165,9 +166,11 @@ def assets():
             require(len(frames) == 2 * wav.getnframes() and len(set(frames)) > 32, sound)
             sounds.add(hashlib.sha256(frames).digest())
             if sound == "bgm_party":
-                require(12 <= wav.getnframes()/44100 <= 16 and size <= 1200000, sound)
-    require(len(sounds) == 6, "Repeated audio")
-    print("PASS identical native resources, RGB icons, 18 RGBA badges, 6 PCM tracks at 44.1 kHz")
+                require(22 <= wav.getnframes()/44100 <= 28 and size <= 2500000, sound)
+            elif sound == "streak":
+                require(.58 <= wav.getnframes()/44100 <= .66, sound)
+    require(len(sounds) == 7, "Repeated audio")
+    print("PASS identical native resources, RGB icons, 20 RGBA badges, 7 PCM tracks at 44.1 kHz")
 
 
 if __name__ == "__main__":

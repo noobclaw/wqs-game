@@ -10,9 +10,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
@@ -80,34 +81,58 @@ import kotlin.math.cos
         }
     }
 }
+@Composable private fun StreakPill(count:Int,medal:Boolean=false) {
+    val label = l(if (medal) "streak" else "on_fire")
+    val gradient = Brush.linearGradient(listOf(Color(0xffffdf69),Color(0xffff9963)))
+    Row(Modifier.testTag(if (medal) "best-streak" else "live-streak")
+        .background(gradient,CircleShape).padding(horizontal=10.dp,vertical=5.dp)
+        .clearAndSetSemantics { contentDescription = "$label $count" },
+        horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+        Text("🔥",fontSize=16.sp)
+        if (medal) Title(label,16,Color(0xff792200))
+        Title(count.toString(),16,Color(0xff792200))
+    }
+}
+@Composable private fun CountdownNumber(number:Int,animate:Boolean) {
+    val scale = remember(number,animate) { Animatable(if (animate) .64f else 1f) }
+    LaunchedEffect(scale) {
+        if (animate) scale.animateTo(1f,spring(dampingRatio=.52f,stiffness=340f))
+    }
+    Title(number.toString(),100,Coral,Modifier.graphicsLayer { scaleX=scale.value; scaleY=scale.value })
+}
 @Composable fun Hub.Game() {
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
         when (phase) {
             Phase.COUNTDOWN -> Column(horizontalAlignment=Alignment.CenterHorizontally) {
                 if(teams!=0) Title(l("team")+" "+(board.turn+1))
-                Title(clock.toString(),100,Coral)
+                CountdownNumber(clock,animate)
             }
             Phase.ACTIVE -> {
                 if (animate && clock in 1..10 && !game.untimed) key(clock) { Heartbeat() }
-                Box(Modifier.fillMaxSize().padding(top=66.dp,bottom=8.dp),contentAlignment=Alignment.Center) {
-                    key(flashId) { AnimatedClue() }
-                }
-                if (animate && flash == Outcome.CORRECT) key(flashId) { PartyShower(false) }
-                Zones()
-                Surface(onClick={pause()},modifier=Modifier.align(Alignment.TopCenter).padding(top=5.dp).testTag("pause"),
-                    shape=CircleShape,shadowElevation=5.dp) {
-                    Row(Modifier.padding(horizontal=11.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        if (game.untimed) Title("∞",26,Coral) else Box(contentAlignment=Alignment.Center) {
-                            CircularProgressIndicator(progress={ clock.toFloat()/duration },modifier=Modifier.size(40.dp),
-                                color=Coral,strokeWidth=3.5.dp,trackColor=Cream)
-                            Title("${clock/60}:${(clock%60).toString().padStart(2,'0')}",13)
+                Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Row(Modifier.padding(top=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Surface(onClick={pause()},modifier=Modifier.testTag("pause"),
+                            shape=CircleShape,shadowElevation=5.dp) {
+                            Row(Modifier.padding(horizontal=11.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                if (game.untimed) Title("∞",26,Coral) else Box(contentAlignment=Alignment.Center) {
+                                    CircularProgressIndicator(progress={ clock.toFloat()/duration },modifier=Modifier.size(40.dp),
+                                        color=Coral,strokeWidth=3.5.dp,trackColor=Cream)
+                                    Title("${clock/60}:${(clock%60).toString().padStart(2,'0')}",13)
+                                }
+                                Icon(Icons.Default.CheckCircle,null,Modifier.size(18.dp),tint=Green)
+                                Title(points.toString(),21)
+                                if (streak > 0) StreakPill(streak)
+                            }
                         }
-                        Icon(Icons.Default.CheckCircle,null,Modifier.size(18.dp),tint=Green)
-                        Title(points.toString(),21)
+                        if (game.untimed) EndButton(Modifier)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(),contentAlignment=Alignment.Center) {
+                        key(flashId) { AnimatedClue() }
+                        Zones()
                     }
                 }
-                if (game.untimed) EndButton(Modifier.align(Alignment.TopEnd))
+                if (animate && flash == Outcome.CORRECT) key(flashId) { PartyShower(false) }
             }
             Phase.PAUSED -> Column(Modifier.widthIn(max=300.dp),horizontalAlignment=Alignment.CenterHorizontally,
                 verticalArrangement=Arrangement.spacedBy(17.dp)) {
@@ -123,6 +148,7 @@ import kotlin.math.cos
 @Composable fun Hub.Summary() {
     Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Heading(l("complete"))
+        if (game.bestStreak >= 3) StreakPill(game.bestStreak,medal=true)
         Box(contentAlignment=Alignment.Center) {
             Canvas(Modifier.size(250.dp,97.dp)) {
                 repeat(18) { i ->
@@ -195,7 +221,7 @@ import kotlin.math.cos
 
 @Composable private fun Hub.EndButton(modifier:Modifier) {
     FilledTonalButton(onClick=::endFreePlay,modifier=modifier.padding(6.dp).testTag("end-round")) {
-        Text(l("end_round"))
+        Text(l("end_round"),maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 

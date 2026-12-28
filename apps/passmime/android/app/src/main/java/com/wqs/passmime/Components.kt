@@ -29,8 +29,8 @@ val Cream = Color(0xffFBF7F0)
 val Espresso = Color(0xff1B1917)
 val White = Color.White
 val Panel = Color(0xff302d29)
-val glows = listOf(0xffffe7bd,0xffffe0ce,0xffffdac8,0xffe2defc,0xffeddcff,0xffd6edfe,0xffffeac2,0xffd4f1f8,
-    0xffffeec9,0xffbdf6ef,0xffffefb5,0xffc7edff,0xffffdbca,0xffffdadc,0xffd8e0ff,0xffecd6ff).map { Color(it) }
+val glows = listOf(0xffffe7bd,0xffffe0ce,0xffffdac8,0xffffdadb,0xffe2defc,0xffeddcff,0xffd6edfe,0xffffeac2,0xffd4f1f8,
+    0xffffeec9,0xffbdf6ef,0xffffefb5,0xffc7edff,0xffffdbca,0xffffdadc,0xffd8e0ff,0xffecd6ff,0xffbcedfa).map { Color(it) }
 val LocalLabels = staticCompositionLocalOf<(String)->String> { error("Missing language") }
 @Composable fun l(key:String) = LocalLabels.current(key)
 

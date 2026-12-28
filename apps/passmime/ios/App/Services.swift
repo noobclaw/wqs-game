@@ -67,7 +67,7 @@ import UniformTypeIdentifiers
   private var angle = 0.0
   init() {
     try? AVAudioSession.sharedInstance().setCategory(.ambient)
-    for key in ["tick", "win", "skip", "bell", "fanfare"] {
+    for key in ["tick", "win", "streak", "skip", "bell", "fanfare"] {
       if let url = Bundle.main.url(forResource: key, withExtension: "wav") {
         sounds[key] = try? AVAudioPlayer(contentsOf: url)
       }
@@ -78,7 +78,12 @@ import UniformTypeIdentifiers
       sounds[key]?.currentTime = 0
       sounds[key]?.play()
     }
-    if haptics { UIImpactFeedbackGenerator(style: key == "win" ? .medium : .soft).impactOccurred() }
+    guard haptics else { return }
+    if key == "streak" {
+      UINotificationFeedbackGenerator().notificationOccurred(.success)
+    } else {
+      UIImpactFeedbackGenerator(style: key == "win" ? .medium : .soft).impactOccurred()
+    }
   }
   func party(volume: Float?) {
     guard let volume else {

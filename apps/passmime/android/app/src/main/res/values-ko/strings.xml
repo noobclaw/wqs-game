@@ -80,7 +80,7 @@
     <string name="pm_kitchen">주방과 요리</string>
     <string name="pm_school">학교생활</string>
     <string name="pm_fantasy">신화와 판타지</string>
-    <string name="pm_catalog">덱 16개 / 문제 1,920개</string>
+    <string name="pm_catalog">덱 18개 / 문제 2,160개</string>
     <string name="pm_lightning">번개 모드</string>
     <string name="pm_classic">클래식</string>
     <string name="pm_extra">연장전</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">빨간색으로 표시된 두 단어를 쓰지 않고 설명하세요.</string>
     <string name="pm_party_music">파티 음악</string>
     <string name="pm_reduce_motion">동작 줄이기</string>
+    <string name="pm_awkward">민망한 순간</string>
+    <string name="pm_impressions">흉내 내기</string>
+    <string name="pm_streak">최고 연속 정답</string>
+    <string name="pm_on_fire">연속 정답 중</string>
 </resources>

@@ -79,7 +79,7 @@
 "kitchen" = "キッチンと料理";
 "school" = "学校生活";
 "fantasy" = "神話と幻想";
-"catalog" = "16デッキ・1,920問";
+"catalog" = "18デッキ・2,160問";
 "lightning" = "電光石火";
 "classic" = "クラシック";
 "extra" = "たっぷり";
@@ -90,3 +90,7 @@
 "taboo_help" = "赤く表示された2つの言葉を使わずに説明しよう。";
 "party_music" = "パーティー音楽";
 "reduce_motion" = "視差効果を減らす";
+"awkward" = "気まずい瞬間";
+"impressions" = "ものまね";
+"streak" = "最高連続正解";
+"on_fire" = "絶好調";

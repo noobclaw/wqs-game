@@ -79,7 +79,7 @@
 "kitchen" = "주방과 요리";
 "school" = "학교생활";
 "fantasy" = "신화와 판타지";
-"catalog" = "덱 16개 / 문제 1,920개";
+"catalog" = "덱 18개 / 문제 2,160개";
 "lightning" = "번개 모드";
 "classic" = "클래식";
 "extra" = "연장전";
@@ -90,3 +90,7 @@
 "taboo_help" = "빨간색으로 표시된 두 단어를 쓰지 않고 설명하세요.";
 "party_music" = "파티 음악";
 "reduce_motion" = "동작 줄이기";
+"awkward" = "민망한 순간";
+"impressions" = "흉내 내기";
+"streak" = "최고 연속 정답";
+"on_fire" = "연속 정답 중";

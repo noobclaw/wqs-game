@@ -10,8 +10,8 @@ extension Color {
   static let coral = Color(0xE85D3F), emerald = Color(0x1E9E63), amber = Color(0xE09F1F)
   static let ink = Color(0x1F242D)
 }
-let glows = [0xffe7bd, 0xffe0ce, 0xffdac8, 0xe2defc, 0xeddcff, 0xd6edfe, 0xffeac2, 0xd4f1f8,
-             0xffeec9, 0xbdf6ef, 0xffefb5, 0xc7edff, 0xffdbca, 0xffdadc, 0xd8e0ff, 0xecd6ff]
+let glows = [0xffe7bd, 0xffe0ce, 0xffdac8, 0xffdadb, 0xe2defc, 0xeddcff, 0xd6edfe, 0xffeac2, 0xd4f1f8,
+             0xffeec9, 0xbdf6ef, 0xffefb5, 0xc7edff, 0xffdbca, 0xffdadc, 0xd8e0ff, 0xecd6ff, 0xbcedfa]
 
 func rounded(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font {
   .system(size: size, weight: weight, design: .rounded)
@@ -27,9 +27,9 @@ extension View {
 struct Badge: View {
   static let images: [String: CGImage] = {
     let names = [
-      "animals", "food", "sports", "movies", "music", "travel", "feelings", "space", "star",
+      "animals", "food", "sports", "awkward", "movies", "music", "travel", "feelings", "space", "star",
       "masks", "linen", "history", "professions", "inventions", "nature", "festivals", "kitchen",
-      "school", "fantasy",
+      "school", "fantasy", "impressions",
     ]
     return Dictionary(
       uniqueKeysWithValues: names.compactMap { name -> (String, CGImage)? in

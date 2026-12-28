@@ -23,6 +23,7 @@ private val badges = mapOf(
     "animals" to R.drawable.animals,
     "food" to R.drawable.food,
     "sports" to R.drawable.sports,
+    "awkward" to R.drawable.awkward,
     "movies" to R.drawable.movies,
     "music" to R.drawable.music,
     "travel" to R.drawable.travel,
@@ -36,6 +37,7 @@ private val badges = mapOf(
     "kitchen" to R.drawable.kitchen,
     "school" to R.drawable.school,
     "fantasy" to R.drawable.fantasy,
+    "impressions" to R.drawable.impressions,
     "masks" to R.drawable.masks,
     "star" to R.drawable.star,
     "linen" to R.drawable.linen,
@@ -66,12 +68,16 @@ class Effects(private val context: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    private val sounds = listOf("tick","win","skip","bell","fanfare").associateWith { key ->
+    private val sounds = listOf("tick","win","streak","skip","bell","fanfare").associateWith { key ->
         context.assets.openFd("$key.wav").use { pool.load(it,1) }
     }
     fun play(key: String, sound: Boolean, haptics: Boolean) {
         if (sound && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) pool.play(sounds.getValue(key),1f,1f,1,0,1f)
-        if (haptics) vibrator.vibrate(VibrationEffect.createOneShot(if (key=="win") 48L else 24L,VibrationEffect.DEFAULT_AMPLITUDE))
+        if (haptics) {
+            val pulse = if (key == "streak") VibrationEffect.createWaveform(longArrayOf(0,32,55,60),-1)
+                else VibrationEffect.createOneShot(if (key=="win") 48L else 24L,VibrationEffect.DEFAULT_AMPLITUDE)
+            vibrator.vibrate(pulse)
+        }
     }
     private var music: MediaPlayer? = null
     private var musicVolume = 0f

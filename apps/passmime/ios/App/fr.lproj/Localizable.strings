@@ -79,7 +79,7 @@
 "kitchen" = "En cuisine";
 "school" = "Vie scolaire";
 "fantasy" = "Mythes et légendes";
-"catalog" = "16 paquets / 1 920 mots";
+"catalog" = "18 paquets / 2 160 mots";
 "lightning" = "Éclair";
 "classic" = "Classique";
 "extra" = "Prolongation";
@@ -90,3 +90,7 @@
 "taboo_help" = "Faites deviner sans prononcer les deux mots en rouge.";
 "party_music" = "Musique de fête";
 "reduce_motion" = "Réduire les animations";
+"awkward" = "Moments gênants";
+"impressions" = "Imitations";
+"streak" = "Meilleure série";
+"on_fire" = "En feu";

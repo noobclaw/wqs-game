@@ -80,7 +80,7 @@
     <string name="pm_kitchen">المطبخ والطهي</string>
     <string name="pm_school">الحياة الدراسية</string>
     <string name="pm_fantasy">أساطير وخيال</string>
-    <string name="pm_catalog">١٦ مجموعة و١٩٢٠ كلمة</string>
+    <string name="pm_catalog">١٨ مجموعة و٢١٦٠ كلمة</string>
     <string name="pm_lightning">جولة خاطفة</string>
     <string name="pm_classic">جولة كلاسيكية</string>
     <string name="pm_extra">وقت إضافي</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">قدّم تلميحات من دون نطق أي من الكلمتين باللون الأحمر.</string>
     <string name="pm_party_music">موسيقى الحفلة</string>
     <string name="pm_reduce_motion">تقليل الحركة</string>
+    <string name="pm_awkward">مواقف محرجة</string>
+    <string name="pm_impressions">فن التقليد</string>
+    <string name="pm_streak">أفضل سلسلة</string>
+    <string name="pm_on_fire">في قمة الحماس</string>
 </resources>

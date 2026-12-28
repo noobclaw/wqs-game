@@ -80,7 +80,7 @@
     <string name="pm_kitchen">En la cocina</string>
     <string name="pm_school">Vida escolar</string>
     <string name="pm_fantasy">Mitos y fantasía</string>
-    <string name="pm_catalog">16 barajas / 1920 palabras</string>
+    <string name="pm_catalog">18 barajas / 2160 palabras</string>
     <string name="pm_lightning">Relámpago</string>
     <string name="pm_classic">Clásico</string>
     <string name="pm_extra">Tiempo extra</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">Da pistas sin decir ninguna de las dos palabras en rojo.</string>
     <string name="pm_party_music">Música de fiesta</string>
     <string name="pm_reduce_motion">Reducir movimiento</string>
+    <string name="pm_awkward">Momentos incómodos</string>
+    <string name="pm_impressions">Imitaciones</string>
+    <string name="pm_streak">Mejor racha</string>
+    <string name="pm_on_fire">En racha</string>
 </resources>

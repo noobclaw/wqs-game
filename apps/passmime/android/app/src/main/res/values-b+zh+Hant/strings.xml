@@ -80,7 +80,7 @@
     <string name="pm_kitchen">廚房百寶</string>
     <string name="pm_school">校園時光</string>
     <string name="pm_fantasy">奇幻傳說</string>
-    <string name="pm_catalog">16 套卡包 / 1,920 題</string>
+    <string name="pm_catalog">18 套卡包 / 2,160 題</string>
     <string name="pm_lightning">閃電快猜</string>
     <string name="pm_classic">經典模式</string>
     <string name="pm_extra">歡樂加時</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">提示時不能說出紅底的兩個詞。</string>
     <string name="pm_party_music">派對音樂</string>
     <string name="pm_reduce_motion">減少動態效果</string>
+    <string name="pm_awkward">尷尬瞬間</string>
+    <string name="pm_impressions">模仿秀</string>
+    <string name="pm_streak">最高連對</string>
+    <string name="pm_on_fire">連對中</string>
 </resources>

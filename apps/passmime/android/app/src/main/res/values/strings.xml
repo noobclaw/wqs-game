@@ -80,7 +80,7 @@
     <string name="pm_kitchen">Kitchen &amp; Cooking</string>
     <string name="pm_school">School &amp; Campus</string>
     <string name="pm_fantasy">Myths &amp; Fantasy</string>
-    <string name="pm_catalog">16 decks / 1,920 words</string>
+    <string name="pm_catalog">18 decks / 2,160 words</string>
     <string name="pm_lightning">Lightning</string>
     <string name="pm_classic">Classic</string>
     <string name="pm_extra">Extra Time</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">Give clues without saying either word in red.</string>
     <string name="pm_party_music">Party Music</string>
     <string name="pm_reduce_motion">Reduce Motion</string>
+    <string name="pm_awkward">Awkward Moments</string>
+    <string name="pm_impressions">Impressions</string>
+    <string name="pm_streak">Best streak</string>
+    <string name="pm_on_fire">On fire</string>
 </resources>

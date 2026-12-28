@@ -19,6 +19,25 @@ private func active(_ words: [String], seconds: Int = 60) -> GameEngine {
   #expect(game.results.map(\.word) == ["Cat", "Dog", "Bird"])
   #expect(game.results.map(\.outcome) == [.correct, .passed, .correct])
 }
+@Test func streaks() {
+  var game = active(["A", "B"])
+  #expect(game.currentStreak == 0 && game.bestStreak == 0)
+  for n in 1...4 {
+    game.answer(.correct)
+    #expect(game.currentStreak == n)
+    #expect(game.bestStreak == n)
+    #expect(game.onStreak == (n >= 3))
+  }
+  game.pause()
+  game.answer(.passed)
+  #expect(game.currentStreak == 4)
+  game.resume()
+  game.answer(.passed)
+  #expect(game.currentStreak == 0 && !game.onStreak)
+  #expect(game.bestStreak == 4)
+  game.answer(.correct)
+  #expect(game.currentStreak == 1 && game.bestStreak == 4)
+}
 @Test func hysteresis() {
   var t = TiltClassifier()
   let events = [(55, 0), (60, 100), (55, 800), (0, 900), (52, 1650)].map {
@@ -120,12 +139,12 @@ private func active(_ words: [String], seconds: Int = 60) -> GameEngine {
 }
 @Test func accessAndRestore() {
   let ids = [
-    "animals", "food", "sports", "movies", "music", "travel", "feelings", "space",
-    "history", "professions", "inventions", "nature", "festivals", "kitchen", "school", "fantasy", "custom",
+    "animals", "food", "sports", "awkward", "movies", "music", "travel", "feelings", "space",
+    "history", "professions", "inventions", "nature", "festivals", "kitchen", "school", "fantasy", "impressions", "custom",
     "teams", "dual",
   ]
   var access = Access()
-  #expect(ids.filter(access.allows) == ["animals", "food", "sports"])
+  #expect(ids.filter(access.allows) == ["animals", "food", "sports", "awkward"])
   access.reconcile(verifiedIDs: ["wrong"])
   #expect(access.unlocked == false)
   access.reconcile(verifiedIDs: ["com.wqs.passmime.full_unlock"])
@@ -179,8 +198,8 @@ private func active(_ words: [String], seconds: Int = 60) -> GameEngine {
     let file = try #require(Bundle.main.url(forResource: "decks", withExtension: "json"))
   #endif
   let catalog = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: file))
-  #expect(catalog.decks.count == 16)
-  #expect(catalog.decks.filter(\.free).map(\.id) == ["animals", "food", "sports"])
+  #expect(catalog.decks.count == 18)
+  #expect(catalog.decks.filter(\.free).map(\.id) == ["animals", "food", "sports", "awkward"])
   #expect(languages.count == 11)
   for d in catalog.decks {
     #expect(Access().allows(d.id) == d.free)

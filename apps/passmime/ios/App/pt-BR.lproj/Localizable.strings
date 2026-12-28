@@ -79,7 +79,7 @@
 "kitchen" = "Na cozinha";
 "school" = "Vida escolar";
 "fantasy" = "Mitos e fantasia";
-"catalog" = "16 baralhos / 1.920 palavras";
+"catalog" = "18 baralhos / 2.160 palavras";
 "lightning" = "Relâmpago";
 "classic" = "Clássico";
 "extra" = "Tempo extra";
@@ -90,3 +90,7 @@
 "taboo_help" = "Dê dicas sem dizer nenhuma das duas palavras em vermelho.";
 "party_music" = "Música de festa";
 "reduce_motion" = "Reduzir movimento";
+"awkward" = "Que vergonha!";
+"impressions" = "Imitações";
+"streak" = "Melhor sequência";
+"on_fire" = "Arrasando";

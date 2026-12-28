@@ -80,7 +80,7 @@
     <string name="pm_kitchen">In cucina</string>
     <string name="pm_school">Vita scolastica</string>
     <string name="pm_fantasy">Miti e fantasia</string>
-    <string name="pm_catalog">16 mazzi / 1.920 parole</string>
+    <string name="pm_catalog">18 mazzi / 2.160 parole</string>
     <string name="pm_lightning">Lampo</string>
     <string name="pm_classic">Classica</string>
     <string name="pm_extra">Tempo extra</string>
@@ -91,4 +91,8 @@
     <string name="pm_taboo_help">Dai indizi senza dire nessuna delle due parole in rosso.</string>
     <string name="pm_party_music">Musica da festa</string>
     <string name="pm_reduce_motion">Riduci movimento</string>
+    <string name="pm_awkward">Che imbarazzo!</string>
+    <string name="pm_impressions">Imitazioni</string>
+    <string name="pm_streak">Miglior serie</string>
+    <string name="pm_on_fire">Inarrestabile</string>
 </resources>

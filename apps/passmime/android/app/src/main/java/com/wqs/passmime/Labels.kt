@@ -93,4 +93,8 @@ val labels = mapOf(
     "taboo_help" to R.string.pm_taboo_help,
     "party_music" to R.string.pm_party_music,
     "reduce_motion" to R.string.pm_reduce_motion,
+    "awkward" to R.string.pm_awkward,
+    "impressions" to R.string.pm_impressions,
+    "streak" to R.string.pm_streak,
+    "on_fire" to R.string.pm_on_fire,
 )
