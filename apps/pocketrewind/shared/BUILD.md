@@ -37,7 +37,7 @@ Manual TestFlight dispatch runs the full CI workflow before signing. It expects 
 
 ## Version 2 offline checks
 
-Use `zsh apps/pocketrewind/design/render.sh v2` to regenerate just the four new models, their bare chassis and the two standardized cassette layers. The original cassette aliases are retained for older native checks. The new artwork, score and customer correspondence are original to this project. The score is synthesized locally after the first input.
+Use `zsh apps/pocketrewind/design/render.sh v2` to regenerate just the four new models, their bare chassis and the two standardized cassette layers. The original cassette aliases are retained for older native checks. The new artwork, score and customer correspondence are original to this project. The score is synthesized locally at launch when music is enabled. If autoplay is blocked, touching the page retries playback.
 
 With a local Chromium installation and Node 20+, the following checks require no package downloads. The first uses Pillow for screenshot checks. Set `CHROMIUM_PATH` to the local executable on machines without the default macOS browser path.
 

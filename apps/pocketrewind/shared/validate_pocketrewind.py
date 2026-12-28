@@ -153,9 +153,9 @@ def validate():
     require('NSUserTracking'+'UsageDescription' not in plist, 'Tracking prompt')
     app = 'com.wqs.pocketrewind'
     config = (ROOT/'ios/project.yml').read_text()
-    require('MARKETING_VERSION: "2.0"' in config and 'CURRENT_PROJECT_VERSION: "3"' in config, 'iOS version')
+    require('MARKETING_VERSION: "2.0"' in config and 'CURRENT_PROJECT_VERSION: "4"' in config, 'iOS version')
     gradle = (ROOT/'android/app/build.gradle.kts').read_text()
-    require('versionCode = 2\n' in gradle and 'versionName = "2.0"' in gradle, 'Android version')
+    require('versionCode = 3\n' in gradle and 'versionName = "2.0"' in gradle, 'Android version')
     require("connect-src 'none'" in (WEB/'index.html').read_text(), 'Offline policy')
     require('32LC7XDUPD' in config and 'PRODUCT_BUNDLE_IDENTIFIER: '+app+'\n' in config, 'iOS identity')
     require('applicationId = "'+app+'"' in (ROOT/'android/app/build.gradle.kts').read_text(), 'Android identity')

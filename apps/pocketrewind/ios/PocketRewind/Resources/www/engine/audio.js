@@ -164,14 +164,38 @@ function setLevel(level=1){
   volume.gain.cancelScheduledValues(t)
   volume.gain.setValueAtTime(level,t)
 }
-// Called on gestures, changes to the two switches, and visibility transitions.
+export function audioRunning(){
+  return ctx?.state==='running'&&!paused&&(!wantMusic||!!bed)
+}
+async function ensureMusic(){
+  if(!wantMusic||bed)return
+  try{
+    if(!clips.has('bed')){
+      preparing??=score(ctx).then(buffer=>clips.set('bed',buffer)).finally(()=>{preparing=null})
+      await preparing
+    }
+    // The page may have been hidden or the context interrupted during synthesis.
+    if(!wantMusic||bed||ctx.state!=='running')return
+    const source=player('bed')
+    source.loop=true
+    source.connect(volume)
+    source.start()
+    bed=source
+  }catch(error){console.warn('Music unavailable',error)}
+}
+function onRunning(){
+  if(paused||ctx.state!=='running')return
+  setLevel()
+  return ensureMusic()
+}
+// Called at launch, on gestures, switch changes and visibility transitions.
 export async function resume(audio,music=false){
   enabled=audio
   wantMusic=music
   if(!ctx){
     if(!audio&&!music)return
     const Audio=window.AudioContext||window.webkitAudioContext
-    if(!Audio||window.navigator?.userActivation?.hasBeenActive===false)return
+    if(!Audio)return
     try{
       const session=window.navigator?.audioSession
       if(session)session.type='ambient'
@@ -179,6 +203,7 @@ export async function resume(audio,music=false){
     try{ctx=new Audio()}catch{return}
     volume=ctx.createGain()
     volume.connect(ctx.destination)
+    ctx.onstatechange=onRunning
   }
   if(!audio){
     for(const source of active)source.stop()
@@ -197,16 +222,8 @@ export async function resume(audio,music=false){
   if(!music&&bed){bed.stop();bed=null}
   // Resume inside the gesture before awaiting asynchronous composition.
   const awake=restarting||ctx.state==='suspended'||ctx.state==='interrupted'
-    ?ctx.resume().catch(()=>{}):undefined
-  if(music&&!bed){
-    preparing??=score(ctx).then(buffer=>clips.set('bed',buffer))
-    await preparing
-    if(!wantMusic||bed)return awake
-    bed=player('bed')
-    bed.loop=true
-    bed.connect(volume)
-    bed.start()
-  }
+    ?ctx.resume().then(onRunning).catch(()=>{}):undefined
+  await ensureMusic()
   return awake
 }
 export function sound(action,id){

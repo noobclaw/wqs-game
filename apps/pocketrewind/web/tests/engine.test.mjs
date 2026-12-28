@@ -289,3 +289,48 @@ test('daily combinations are deterministic, paid, solvable and independent of th
   assert.equal(streak(p.dailyDone,'2025-01-02'),0)
   assert.equal(streak(['2026-12-25','2026-12-27'],'2026-12-27'),1)
 })
+
+test('cold start draws and syncs with all images pending and retries audio on touch',async t=>{
+  const main={dataset:{},querySelectorAll:()=>[]},calls=[],images=[],listeners={}
+  let attempts=0
+  class BlockedAudio {
+    state='suspended'
+    createGain(){return {connect(){},gain:{}}}
+    createBuffer(channels,n){const data=new Float32Array(n);return {getChannelData:()=>data}}
+    resume(){attempts++;return Promise.reject(Error('gesture required'))}
+  }
+  globalThis.Image=class {
+    constructor(){images.push(this)}
+    decode(){return new Promise(()=>{})}
+  }
+  globalThis.document={
+    documentElement:{},querySelector:()=>main,
+    addEventListener(type,fn,options){listeners[type]={fn,capture:options===true||options?.capture}}
+  }
+  globalThis.window={AudioContext:BlockedAudio,navigator:{userActivation:{hasBeenActive:false}},
+    addEventListener(){},Workshop:{postMessage:value=>calls.push(JSON.parse(value))}}
+  globalThis.matchMedia=()=>({matches:false})
+  globalThis.requestAnimationFrame=()=>1
+  t.after(()=>{for(const k of ['Image','document','window','matchMedia','requestAnimationFrame'])delete globalThis[k]})
+  await import('../app.js')
+  assert.equal(main.dataset.screen,'shelf')
+  assert.equal(main.innerHTML.match(/data-action="device:/g).length,10)
+  assert.deepEqual(calls,[{action:'sync',value:product}])
+  assert.deepEqual(images.map(i=>i.src).sort(),[...Object.keys(devices),'walnut','mat','lock','emblem'].map(id=>'assets/'+id+'.png').sort())
+  assert.equal(attempts,1)
+  for(const type of ['pointerdown','touchstart']){
+    assert.equal(listeners[type].capture,true)
+    listeners[type].fn()
+  }
+  assert.equal(attempts,3)
+})
+
+test('shelf PNGs stay below 10 MB of decoded RGBA',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  let bytes=0
+  for(const id of [...Object.keys(devices),'walnut','mat','lock','emblem']){
+    const png=await readFile(new URL('../assets/'+id+'.png',import.meta.url))
+    bytes+=png.readUInt32BE(16)*png.readUInt32BE(20)*4
+  }
+  assert.ok(bytes<10_000_000,bytes+' bytes')
+})

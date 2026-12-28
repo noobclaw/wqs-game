@@ -11,12 +11,20 @@ enum Workshop {
     static func grants(_ id: String, verified: Bool, revoked: Bool) -> Bool {
         id == product && verified && !revoked
     }
+    static let contentTypes = [
+        "html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
+        "js": "text/javascript; charset=utf-8", "png": "image/png"
+    ]
     static func resource(_ url: URL) -> URL? {
+        resource(url, bundleURL: Bundle.main.resourceURL)
+    }
+    static func resource(_ url: URL, bundleURL: URL?) -> URL? {
         guard url.scheme == "pocketrewind", url.host == "app",
-              let root = Bundle.main.resourceURL?.appendingPathComponent("www") else { return nil }
-        let file = root.appendingPathComponent(url.path == "/" ? "index.html" : url.path).standardizedFileURL
+              let root = bundleURL?.appendingPathComponent("www").standardizedFileURL else { return nil }
+        let rel = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let file = root.appendingPathComponent(rel.isEmpty ? "index.html" : rel).standardizedFileURL
         guard file.path.hasPrefix(root.path + "/"),
-              ["html", "css", "js", "png"].contains(file.pathExtension) else { return nil }
+              contentTypes[file.pathExtension] != nil else { return nil }
         return file
     }
 }
@@ -28,25 +36,39 @@ struct ReviewPromptGate {
     }
 }
 
+@MainActor
 final class AssetHandler: NSObject, WKURLSchemeHandler {
+    private var stopped = Set<ObjectIdentifier>()
+
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        // WebKit may cancel synchronously from a response or data callback.
+        let id = ObjectIdentifier(task)
+        defer { stopped.remove(id) }
+        guard !stopped.contains(id) else { return }
         guard let url = task.request.url, let file = Workshop.resource(url),
+              let type = Workshop.contentTypes[file.pathExtension],
               let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
+            guard !stopped.contains(id) else { return }
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
-        let mime = ["html": "text/html", "css": "text/css", "js": "text/javascript", "png": "image/png"]
-        let headers = ["Content-Type": mime[file.pathExtension]!, "Access-Control-Allow-Origin": "*",
+        let headers = ["Content-Type": type, "Access-Control-Allow-Origin": "*",
                        "Content-Length": String(data.count)]
         guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) else {
+            guard !stopped.contains(id) else { return }
             task.didFailWithError(URLError(.badServerResponse))
             return
         }
+        guard !stopped.contains(id) else { return }
         task.didReceive(response)
+        guard !stopped.contains(id) else { return }
         task.didReceive(data)
+        guard !stopped.contains(id) else { return }
         task.didFinish()
     }
-    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
+        stopped.insert(ObjectIdentifier(task))
+    }
 }
 
 @MainActor
@@ -142,10 +164,14 @@ struct Workbench: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.mediaTypesRequiringUserActionForPlayback = []
         config.setURLSchemeHandler(AssetHandler(), forURLScheme: "pocketrewind")
         config.userContentController.add(context.coordinator, name: "workshop")
         let view = WKWebView(frame: .zero, configuration: config)
-        view.isOpaque = false
+        view.isOpaque = true
+        view.backgroundColor = UIColor(red: 16/255, green: 28/255, blue: 22/255, alpha: 1)
+        view.scrollView.backgroundColor = view.backgroundColor
+        view.underPageBackgroundColor = view.backgroundColor
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.bounces = false
         view.navigationDelegate = context.coordinator

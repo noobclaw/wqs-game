@@ -24,6 +24,26 @@ final class WorkshopTests: XCTestCase {
         XCTAssertFalse(ReviewPromptGate.allowed(now: 33*day-1, installed: 0, count: 3, last: 3*day))
         XCTAssertTrue(ReviewPromptGate.allowed(now: 33*day, installed: 0, count: 3, last: 3*day))
     }
+    func testStandardizedResourcePaths() throws {
+        let root = try XCTUnwrap(Bundle.main.resourceURL).appendingPathComponent("www").standardizedFileURL
+        // Exercise a noncanonical bundle path even on simulators without the /var alias.
+        let alias = URL(fileURLWithPath: "/var/mobile/Containers/Bundle/Application/Test.app/tmp/../")
+        let expected = alias.appendingPathComponent("www/index.html").standardizedFileURL
+        XCTAssertEqual(Workshop.resource(Workshop.home, bundleURL: alias)?.path, expected.path)
+        for path in ["", "/", "///", "/index.html"] {
+            let url = try XCTUnwrap(URL(string: "pocketrewind://app" + path))
+            XCTAssertEqual(Workshop.resource(url)?.path, root.appendingPathComponent("index.html").path)
+        }
+        for path in ["app.js", "shop.css", "engine/audio.js", "assets/mat.png"] {
+            let url = try XCTUnwrap(URL(string: "pocketrewind://app//" + path + "?v=4"))
+            let file = try XCTUnwrap(Workshop.resource(url))
+            XCTAssertEqual(file.path, root.appendingPathComponent(path).path)
+            XCTAssertTrue(FileManager.default.isReadableFile(atPath: file.path))
+        }
+        for path in ["../outside.js", "%2e%2e/www-copy/app.js", "assets/../../escape.png", "tests/audio.test.mjs"] {
+            XCTAssertNil(Workshop.resource(URL(string: "pocketrewind://app/" + path)!))
+        }
+    }
     func testAssets() throws {
         let file = try XCTUnwrap(Workshop.resource(Workshop.home))
         XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("app.js"))

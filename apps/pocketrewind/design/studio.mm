@@ -366,6 +366,7 @@ int main(int argc,char**argv){@autoreleasepool{
  string target=argc>1?argv[1]:"all";
  if(target=="icons"||target=="all")for(int i=0;i<3;i++)makeIcon(i);
  if(target=="sprites")exportSprites();
+ if(target=="sprites"||target=="mat")exportMat();
  if(target=="sprites"||target=="housings")housings();
  if(target=="sprites"||target=="v2"||target=="bare")expansionSprites(target=="bare");
  pages(target);

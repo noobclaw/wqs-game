@@ -154,3 +154,4 @@ main[data-mat="2"]:before{background:radial-gradient(ellipse at 68% 33%,#ffcb786
 .gauge{height:182px;top:calc(66.6667% - 138px);display:flex;flex-direction:column;justify-content:end;align-items:center}
 .gauge canvas{height:60px;flex-shrink:0}
 .gauge input{flex-shrink:0}
+#recover{position:fixed;z-index:100;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:auto;padding:12px 24px}

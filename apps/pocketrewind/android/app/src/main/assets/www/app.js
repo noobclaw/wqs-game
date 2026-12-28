@@ -3,9 +3,9 @@ import {stories,epilogues} from './engine/stories.js'
 import {streak,guided,epilogueUnlocked,inTune,start,act,pending,startReplay,eligible,entitlement,product,practice} from './engine/repairEngine.js'
 import {load,save} from './engine/storage.js'
 import {languages,messages} from './engine/i18n.js'
-import {resume,sound} from './engine/audio.js'
+import {resume,sound,audioRunning} from './engine/audio.js'
 import {certificate} from './engine/shareCard.js'
-import {preload,particles,paintGauge,alive,targets,render,nearestPart} from './deviceRenderer.js'
+import {preload,ensureDeviceArt,particles,paintGauge,alive,targets,render,nearestPart} from './deviceRenderer.js'
 
 const app=document.querySelector('main'), privacy='https://bigpump.cc/privacy/'
 let db
@@ -189,13 +189,18 @@ function paywall(){
     '</div></div><div class="stack panel">'+['more','sandbox','daily','ads'].map(k=>'<div class="benefit">'+t(k)+'</div>').join('')+
     '</div>'+banner()+primary('buy',busy?'…':(price ? t('buy')+' · '+price : t('buy')))+btn('restore',t('restore'),'hint')
 }
-let context,card,last=0
+let context,card,last=0,artChanged=false
 function draw(){
   document.documentElement.lang=p.language
   app.dataset.mat=p.mat
   app.dataset.reduced=p.reduced
   app.dataset.screen=screen
   const views={shelf,book,letter,postcard,tickets,coach,work,result,settings,paywall}
+  if(['work','postcard','result'].includes(screen))ensureDeviceArt(job.device)
+  else if(screen==='shelf')ensureDeviceArt(null)
+  // Release backing stores before replacing canvases, especially on high-DPI iPhones.
+  for(const canvas of app.querySelectorAll('canvas'))canvas.width=0
+  context=card=overlay=revival=null
   app.innerHTML='<section class="'+screen+'">'+views[screen]()+'</section>'
   stroke=null
   const canvas2d=(id,h=480)=>{
@@ -218,6 +223,7 @@ function draw(){
   paint()
 }
 function paint(){
+  artChanged=false
   const time=now(),age=time-fx.time,quiet=reduced()
   if(screen==='work'){
     render(context,job,time,fx,tool,focus,quiet,cleaned,stroke)
@@ -240,8 +246,8 @@ function effects(){
 function animate(ms){
   if(paused)return
   if(stroke)advanceStroke()
-  if(['work','postcard','result'].includes(screen)&&(!reduced()||now()-fx.time<1.2||stroke)){
-    if(stroke||fx.type==='screw'&&now()-fx.time<.45||ms-last>32){paint();last=ms}
+  if(['work','postcard','result'].includes(screen)&&(artChanged||!reduced()||now()-fx.time<1.2||stroke)){
+    if(artChanged||stroke||fx.type==='screw'&&now()-fx.time<.45||ms-last>32){paint();last=ms}
     effects()
   }
   frame=requestAnimationFrame(animate)
@@ -453,4 +459,28 @@ function syncPause(){
 }
 window.workshopPause=hidden=>{nativePaused=hidden;syncPause()}
 document.addEventListener('visibilitychange',syncPause)
-preload().then(()=>{draw();frame=requestAnimationFrame(animate);bridge('sync',product)})
+function recover(error){
+  console.error('Pocket Rewind',error)
+  if(document.getElementById('recover'))return
+  const retry=document.createElement('button')
+  retry.id='recover'
+  retry.className='btn primary'
+  retry.textContent='↻ '+t('retry')
+  retry.onclick=()=>location.reload()
+  document.body.append(retry)
+}
+window.addEventListener('error',event=>recover(event.error||event.message))
+window.addEventListener('unhandledrejection',event=>recover(event.reason))
+function wakeAudio(){
+  if(!paused&&(p.music||p.audio)&&!audioRunning())resume(p.audio,p.music)
+}
+document.addEventListener('pointerdown',wakeAudio,true)
+document.addEventListener('touchstart',wakeAudio,{capture:true,passive:true})
+// Some browsers grant touch activation only when the finger lifts.
+document.addEventListener('pointerup',wakeAudio,true)
+document.addEventListener('touchend',wakeAudio,{capture:true,passive:true})
+draw()
+bridge('sync',product)
+resume(p.audio,p.music)
+frame=requestAnimationFrame(animate)
+preload(()=>{artChanged=true})

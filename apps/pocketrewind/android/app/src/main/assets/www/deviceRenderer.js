@@ -1,15 +1,38 @@
 import {devices,tools} from './engine/contracts.js'
 import {pending,guided} from './engine/repairEngine.js'
-const art={}
-export async function preload(){
-  const names=[...Object.keys(devices),...Object.keys(devices).map(d=>d+'-front'),...tools,...modeled.map(d=>d+'-bare'),
-    ...Object.keys(devices).flatMap(d=>[d+'-lid',d+'-inside']),
-    'gear','cover','open','lock','screw','emblem','guard','blades','walnut','mat',...Array.from({length:5},(_,i)=>'dish'+i)]
-  await Promise.all(names.map(n=>{
-    const img=art[n]=new Image()
-    img.src='assets/'+n+'.png'
-    return img.decode()
-  }))
+const art=Object.create(null)
+let repaint,deviceArt=[]
+function loadArt(id){
+  if(art[id])return
+  const img=art[id]=new Image()
+  img.onload=()=>{if(art[id]===img)repaint?.()}
+  img.onerror=()=>console.warn('Missing artwork',id)
+  img.src='assets/'+id+'.png'
+  // Some WebViews reject decode even though the image subsequently loads.
+  img.decode?.().catch(()=>{})
+}
+export function preload(onReady){
+  repaint=onReady
+  for(const id of [...Object.keys(devices),'walnut','mat','lock','emblem'])loadArt(id)
+}
+export function ensureDeviceArt(id){
+  const next=id?[id+'-front',id+'-lid',id+'-inside',...tools,'gear','screw',
+    'dish0','dish1','dish2','dish3','dish4']:[]
+  if(modeled.includes(id))next.push(id+'-bare')
+  if(id==='fan')next.push('blades','guard')
+  // Keep shared tools across jobs, but release the previous model's large layers.
+  for(const name of deviceArt)if(!next.includes(name))delete art[name]
+  deviceArt=next
+  for(const name of next)loadArt(name)
+}
+function drawArt(c,id,...args){
+  const image=art[id]
+  if(!image?.complete||!(image.naturalWidth>0))return
+  try{c.drawImage(image,...args)}
+  catch(error){
+    console.warn('Cannot draw artwork',id,error)
+    delete art[id]
+  }
 }
 const tau=2*Math.PI
 const brass=['#663914','#ffdf87','#a66420','#f0b64e','#75401a']
@@ -37,7 +60,7 @@ function path(c,color,width,...points){
   c.strokeStyle=color;c.lineWidth=width;c.lineJoin='round';c.lineCap='round';c.stroke()
 }
 function sprite(c,id,x,y,w,h=w,angle=0){
-  c.save();c.translate(x,y);c.rotate(angle);c.drawImage(art[id],-w/2,-h/2,w,h);c.restore()
+  c.save();c.translate(x,y);c.rotate(angle);drawArt(c,id,-w/2,-h/2,w,h);c.restore()
 }
 function glow(c,x,y,r,color){
   const light=c.createRadialGradient(x,y,0,x,y,r)
@@ -231,7 +254,7 @@ function interior(c,j,cleaned){
     else if(issue==='missing'){
       const [left,top,w,h]=cutouts[j.device][id]
       c.shadowColor='transparent'
-      c.drawImage(art[j.device+'-bare'],left,top,w,h,left-x,top-y,w,h)
+      drawArt(c,j.device+'-bare',left,top,w,h,left-x,top-y,w,h)
     }
     if(issue&&issue!=='missing')damage(c,issue,cleaned[id]||0)
     c.restore()

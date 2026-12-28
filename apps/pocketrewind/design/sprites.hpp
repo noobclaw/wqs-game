@@ -45,7 +45,18 @@ void exportSprites(){
  sprite("gear",200,200,1,[](Frame t){gear(t.at(0,0,55),86,12,gold,.21,6);});
  sprite("emblem",281,284,.273,[](Frame t){clockwork(t.at(0,61,97).spin(.15).pitch(.24).yaw(-.22));});
  Canvas plank(1084,48);wood(plank,0,0,1084,48);plank.save("../web/assets/walnut.png");
- Canvas base(780,1688);mat(base);base.save("../web/assets/mat.png");
+}
+
+// Keep the grid spacing while storing the background at one pixel per CSS pixel.
+void exportMat(){
+ Canvas full(780,1688),base(390,844);mat(full);
+ auto image=CGBitmapContextCreateImage(full.ctx);
+ CGContextSetInterpolationQuality(base.ctx,kCGInterpolationHigh);
+ CGContextTranslateCTM(base.ctx,0,base.h);
+ CGContextScaleCTM(base.ctx,1,-1);
+ CGContextDrawImage(base.ctx,CGRectMake(0,0,base.w,base.h),image);
+ CGImageRelease(image);
+ base.save("../web/assets/mat.png");
 }
 
 // Distinct removable service panels and chassis. Mounts use the same 800×740

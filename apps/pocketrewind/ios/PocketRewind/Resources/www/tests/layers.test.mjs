@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {contracts,devices} from '../engine/contracts.js'
 import {defaults} from '../engine/storage.js'
 import {act,start,pending} from '../engine/repairEngine.js'
-import {render,preload,targets,nearestPart,particles,paintGauge} from '../deviceRenderer.js'
+import {render,preload,ensureDeviceArt,targets,nearestPart,particles,paintGauge} from '../deviceRenderer.js'
 import {certificate} from '../engine/shareCard.js'
 import {messages} from '../engine/i18n.js'
 
@@ -49,11 +49,13 @@ function recorder(){
     'fill','fillRect','strokeRect'])ctx[key]=numbers
   return {ctx,images,labels,arcs,bounds,highlights,balanced:()=>assert.equal(stack.length,0)}
 }
-test('service layers, dish contents, tools and all ten certificate animations',async()=>{
-  globalThis.Image=class {decode(){return Promise.resolve()}}
-  try{await preload()}finally{delete globalThis.Image}
+test('service layers, dish contents, tools and all ten certificate animations',t=>{
+  globalThis.Image=class {complete=true;naturalWidth=100}
+  t.after(()=>{delete globalThis.Image})
+  preload()
   const p={...defaults(),isPro:true,name:'Ink'}
   for(const c of contracts){
+    ensureDeviceArt(c.device)
     const j=start(p,c.id).job
     const frame=(fx={time:0},t=2)=>{
       const r=recorder()
@@ -189,4 +191,47 @@ test('mechanical damage uses different visible clues even with all guidance off'
     drawings.add(JSON.stringify(ops))
   }
   assert.equal(drawings.size,6)
+})
+
+test('delayed, broken and evicted layers are skipped and onload requests a repaint',async t=>{
+  const images=new Map()
+  let repaints=0
+  globalThis.Image=class {
+    complete=false
+    naturalWidth=0
+    set src(url){this.url=url;images.set(url,this)}
+    get src(){return this.url}
+    decode(){return Promise.reject(Error('decode rejected'))}
+  }
+  t.after(()=>{delete globalThis.Image})
+  const renderer=await import('../deviceRenderer.js?delayed')
+  renderer.preload(()=>repaints++)
+  assert.equal(images.size,14)
+  renderer.ensureDeviceArt('pager')
+  assert.ok(images.has('assets/pager-bare.png'))
+  assert.ok(!images.has('assets/clock-front.png'))
+  assert.ok(!images.has('assets/guard.png'))
+  const j=start({...defaults(),isPro:true},'pager-1').job
+  act(j,{type:'power'})
+  const frame=()=>{
+    const r=recorder()
+    renderer.render(r.ctx,j,1,{type:'power',time:.5},'','',true)
+    r.balanced()
+    return r.images
+  }
+  const front=images.get('assets/pager-front.png')
+  assert.deepEqual(frame(),[])
+  front.complete=true
+  assert.deepEqual(frame(),[])
+  front.naturalWidth=840
+  front.onload()
+  assert.equal(repaints,1)
+  assert.deepEqual(frame(),['assets/pager-front.png'])
+  renderer.ensureDeviceArt('pager')
+  assert.equal(images.get(front.src),front)
+  renderer.ensureDeviceArt('fan')
+  assert.ok(images.has('assets/guard.png'))
+  assert.deepEqual(frame(),[])
+  front.onload()
+  assert.equal(repaints,1)
 })
