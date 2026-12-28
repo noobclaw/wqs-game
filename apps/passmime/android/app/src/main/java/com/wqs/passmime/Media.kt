@@ -1,5 +1,6 @@
 package com.wqs.passmime
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -73,10 +74,13 @@ class Effects(private val context: Context) {
         if (haptics) vibrator.vibrate(VibrationEffect.createOneShot(if (key=="win") 48L else 24L,VibrationEffect.DEFAULT_AMPLITUDE))
     }
     private var music: MediaPlayer? = null
+    private var musicVolume = 0f
+    private var fade: ValueAnimator? = null
     private var closed = false
-    fun party(enabled: Boolean) {
+    fun party(volume: Float?) {
         if (closed) return
-        if (!enabled || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+        fade?.cancel()
+        if (volume == null) {
             music?.takeIf { it.isPlaying }?.pause()
             return
         }
@@ -85,7 +89,6 @@ class Effects(private val context: Context) {
             try {
                 context.assets.openFd("bgm_party.wav").use { player.setDataSource(it) }
                 player.isLooping = true
-                player.setVolume(.45f,.45f)
                 player.prepare()
                 music = player
             } catch (_: Exception) {
@@ -93,15 +96,30 @@ class Effects(private val context: Context) {
                 return
             }
         }
-        music?.start()
+        val player = music ?: return
+        if (!player.isPlaying) {
+            musicVolume = volume
+            player.setVolume(volume,volume)
+            player.start()
+        } else if (musicVolume != volume) {
+            fade = ValueAnimator.ofFloat(musicVolume,volume).apply {
+                duration = 300L
+                addUpdateListener {
+                    musicVolume = it.animatedValue as Float
+                    player.setVolume(musicVolume,musicVolume)
+                }
+                start()
+            }
+        }
     }
     fun silence() {
-        party(false)
+        party(null)
         pool.autoPause()
         vibrator.cancel()
     }
     fun close() {
         closed = true
+        fade?.cancel()
         music?.release()
         music = null
         pool.release()

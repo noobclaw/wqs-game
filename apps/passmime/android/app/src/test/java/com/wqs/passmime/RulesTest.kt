@@ -47,6 +47,16 @@ class RulesTest {
         assertEquals("A",g.current?.word)
         assertEquals(Phase.IDLE,active().phase)
     }
+    @Test fun partyMusicPlayback() {
+        for (phase in Phase.entries) {
+            for (inGame in listOf(false,true)) {
+                val expected = if (inGame && phase == Phase.ACTIVE) .14f else .24f
+                assertEquals(expected,partyMusicVolume(true,true,inGame,phase))
+                assertNull(partyMusicVolume(false,true,inGame,phase))
+                assertNull(partyMusicVolume(true,false,inGame,phase))
+            }
+        }
+    }
     @Test fun pauseAndBackground() {
         val g = active("Cat",duration=10)
         repeat(3) { g.tick() }

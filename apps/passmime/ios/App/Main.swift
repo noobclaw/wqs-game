@@ -16,7 +16,7 @@ struct Hub: View {
   @AppStorage("language") var lang = Bundle.main.preferredLocalizations.first ?? "en"
   @Environment(\.accessibilityReduceMotion) var systemReduce
   @AppStorage("reduceMotion") var reduceMotion = false
-  @AppStorage("partyMusic") var partyMusic = false
+  @AppStorage("partyMusicOn") var partyMusic = true
   @AppStorage("taboo") var taboo = false
   var animate: Bool { !systemReduce && !reduceMotion }
   @AppStorage("sound") var sound = true
@@ -93,6 +93,7 @@ struct Hub: View {
     .environment(\.locale, Locale(identifier: lang))
     .environment(\.layoutDirection, lang == "ar" ? .rightToLeft : .leftToRight)
     .onAppear {
+      monitor()
       if installed == 0 { installed = Date.now.timeIntervalSince1970 }
       if !completed { go(.tutorial) }
       do { decks = try store.load() } catch { invalid = true }

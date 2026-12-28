@@ -80,20 +80,25 @@ import UniformTypeIdentifiers
     }
     if haptics { UIImpactFeedbackGenerator(style: key == "win" ? .medium : .soft).impactOccurred() }
   }
-  func party(_ active: Bool) {
-    guard active else {
+  func party(volume: Float?) {
+    guard let volume else {
       music?.pause()
       return
     }
     if music == nil, let url = Bundle.main.url(forResource: "bgm_party", withExtension: "wav") {
       music = try? AVAudioPlayer(contentsOf: url)
       music?.numberOfLoops = -1
-      music?.volume = 0.45
     }
-    if music?.isPlaying == false { music?.play() }
+    guard let music else { return }
+    if music.isPlaying {
+      music.setVolume(volume, fadeDuration: 0.3)
+    } else {
+      music.volume = volume
+      music.play()
+    }
   }
   func silence() {
-    party(false)
+    party(volume: nil)
     for player in sounds.values { player.stop() }
   }
   func stop() { motion.stopDeviceMotionUpdates() }

@@ -65,6 +65,10 @@ enum Phase: Equatable {
   case countdown(Int)
   case active, paused, summary
 }
+func partyMusicVolume(foreground: Bool, enabled: Bool, inGame: Bool, phase: Phase) -> Float? {
+  guard foreground && enabled else { return nil }
+  return inGame && phase == .active ? 0.14 : 0.24
+}
 enum Outcome { case correct, passed }
 struct Answer {
   let card: Card

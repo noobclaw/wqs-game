@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hub.systemMotion = android.animation.ValueAnimator.areAnimatorsEnabled()
         hub.foreground = true
+        hub.updateMusic()
         hub.shop.refresh()
     }
     override fun onPause() {
@@ -74,7 +75,7 @@ class Hub(val activity: MainActivity) {
     var second by mutableStateOf(prefs.getString("second","")!!)
     var duration by mutableIntStateOf(prefs.getInt("duration",60))
     var taboo by mutableStateOf(prefs.getBoolean("taboo",false))
-    var partyMusic by mutableStateOf(prefs.getBoolean("partyMusic",false))
+    var partyMusic by mutableStateOf(prefs.getBoolean("partyMusicOn",true))
     var reduceMotion by mutableStateOf(prefs.getBoolean("reduceMotion",false))
     var systemMotion by mutableStateOf(true)
     val animate get() = !reduceMotion && systemMotion
@@ -106,10 +107,13 @@ class Hub(val activity: MainActivity) {
     fun persist() {
         prefs.edit().putString("lang",lang).putString("second",second).putInt("duration",duration)
             .putInt("sensitivity",sensitivity).putBoolean("sound",sound).putBoolean("haptics",haptics)
-            .putBoolean("taboo",taboo).putBoolean("reduceMotion",reduceMotion).putBoolean("partyMusic",partyMusic)
+            .putBoolean("taboo",taboo).putBoolean("reduceMotion",reduceMotion).putBoolean("partyMusicOn",partyMusic)
             .putBoolean("tilt",tilt).putBoolean("family",family).putBoolean("simple",simple).putBoolean("hide",hide).apply()
     }
     fun play(effect: String) = fx.play(effect,sound,haptics)
+    fun updateMusic() {
+        fx.party(partyMusicVolume(foreground,partyMusic,page == Page.GAME,phase))
+    }
     fun done() { prefs.edit().putBoolean("completed",true).apply(); page = Page.HOME }
     fun replay() { guide = Practice(); page = Page.GUIDE }
     fun start(again: Boolean = false) {
@@ -151,7 +155,6 @@ class Hub(val activity: MainActivity) {
     }
     fun finish() {
         if (page != Page.GAME || phase != Phase.SUMMARY) return
-        fx.party(false)
         play(if (game.highScore) "fanfare" else "bell")
         val name = if (teams == 0) player else activity.translated(lang)("team")+" "+(board.turn+1)
         score = Score(art,custom?.name.orEmpty(),name,points,game.passCount,duration,taboo && custom == null)
@@ -198,9 +201,7 @@ class Hub(val activity: MainActivity) {
         }
     }
     LaunchedEffect(flashId) { delay(670); flash = null; outgoing = null }
-    LaunchedEffect(foreground,partyMusic,playing,phase) {
-        fx.party(foreground && partyMusic && playing && phase == Phase.ACTIVE)
-    }
+    LaunchedEffect(partyMusic,playing,phase) { updateMusic() }
     val listening = foreground && ((playing && phase==Phase.ACTIVE && tilt) || (page==Page.GUIDE && guide.step==2))
     DisposableEffect(listening,sensitivity) {
         val motion = if (listening) Motion(activity,sensitivity,::answer).also { it.start() } else null

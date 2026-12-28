@@ -20,7 +20,8 @@ extension Hub {
   }
   func monitor() {
     fx.stop()
-    fx.party(scene == .active && partyMusic && route == .game && engine.phase == .active)
+    fx.party(volume: partyMusicVolume(
+      foreground: scene == .active, enabled: partyMusic, inGame: route == .game, phase: engine.phase))
     let training = route == .tutorial && practice.step == 2
     if scene == .active && (training || (route == .game && engine.phase == .active && tilt)) {
       fx.listen(sensitivity) { answer($0) }

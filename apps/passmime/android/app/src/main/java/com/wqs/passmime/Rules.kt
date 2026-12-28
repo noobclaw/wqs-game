@@ -37,6 +37,10 @@ fun modeKey(seconds: Int) = when (seconds) {
     else -> "classic"
 }
 enum class Phase { IDLE, COUNTDOWN, ACTIVE, PAUSED, SUMMARY }
+fun partyMusicVolume(foreground: Boolean, enabled: Boolean, inGame: Boolean, phase: Phase): Float? {
+    if (!foreground || !enabled) return null
+    return if (inGame && phase == Phase.ACTIVE) .14f else .24f
+}
 enum class Outcome { CORRECT, PASSED }
 data class Answer(val card: Card, val outcome: Outcome)
 class GameEngine(cards: List<Card>, duration: Int, private var seed: Int) {

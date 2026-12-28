@@ -51,6 +51,16 @@ private func active(_ words: [String], seconds: Int = 60) -> GameEngine {
   #expect(empty.phase == .idle)
   #expect(empty.results.count == 0)
 }
+@Test func partyMusicPlayback() {
+  for phase in [Phase.idle, .countdown(3), .active, .paused, .summary] {
+    for inGame in [false, true] {
+      let expected: Float = inGame && phase == .active ? 0.14 : 0.24
+      #expect(partyMusicVolume(foreground: true, enabled: true, inGame: inGame, phase: phase) == expected)
+      #expect(partyMusicVolume(foreground: false, enabled: true, inGame: inGame, phase: phase) == nil)
+      #expect(partyMusicVolume(foreground: true, enabled: false, inGame: inGame, phase: phase) == nil)
+    }
+  }
+}
 @Test func lifecycle() {
   var game = active(["A"], seconds: 10)
   for _ in 0..<3 { game.tick() }
