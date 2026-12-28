@@ -1,7 +1,7 @@
 import {SandEngine,tools,COST,shapes,width,W,H} from './engine/sandEngine.js'
 import {dailyLevel,levels} from './engine/levels.js'
 import {names,locales} from './engine/i18n.js'
-import {audio,flow,tap,chord} from './engine/audio.js'
+import {audio,flow,tap,chord,sfx} from './engine/audio.js'
 import {card} from './engine/shareCard.js'
 import {palettes,painter,effects} from './engine/paint.js'
 import {bottle,scenes} from './engine/gallery.js'
@@ -56,7 +56,18 @@ function native(action,data=''){
  else return false
  return true
 }
-function haptic(k){if(s.haptics)native(k)}
+let echo
+function haptic(k){
+ clearTimeout(echo)
+ if(!s.haptics||background)return
+ if(k!=='heavy')return native(k)
+ // Both native shells support light and medium. A double impact gives
+ // shatters and Aurora chains a distinct third weight on either platform.
+ const gameAtImpact=g
+ if(native('medium'))echo=setTimeout(()=>{
+  if(s.haptics&&!background&&screen==='game'&&g===gameAtImpact)native('light')
+ },72)
+}
 function close(){
  main.inert=false
  overlay.innerHTML='';dialog='';paused=false;last=0
@@ -202,7 +213,7 @@ function game(){
  <div id="tools"><div class="meter"><span>${t.energy}</span><progress id="energy" max="100"></progress><span id="charge"></span></div>
  <div class="flex">${tools.map(k=>button(k,icon(k)+t[k],'panel')).join('')}</div></div>
  <div id="tray" class="panel"></div>`)
- draw=painter($('#board'),p,s.colorblind)
+ draw=painter($('#board'),p,s.colorblind,s.reduced)
  fx=effects($('#fx'),s.reduced)
  selected=-1;drag=null;tray();hud();draw(g)
  if(lesson)guide()
@@ -236,26 +247,35 @@ function drop(i,x){
 }
 function feedback(e){
  fx.emit(e)
- if(e.type!=='bridge')return
- chord(e.combo);haptic('medium')
+ if(e.type!=='bridge'){
+  sfx(e.type)
+  if(e.type==='ice'||e.type==='vortex')haptic('heavy')
+  else if(e.type==='magnet'||e.type==='leveler')haptic('medium')
+  return
+ }
+ chord(e.combo);haptic(e.combo>=3?'heavy':'medium')
  $('#combo')?.remove()
  $('#well').insertAdjacentHTML('beforeend',`<b id="combo" style="top:${Math.max(20,e.y/H*100)}%">×${e.combo}${e.combo>=3?' '+t.aurora:''}　+${e.amount*e.combo}</b>`)
  if(lesson){lesson=3;guide()}
 }
+let lastPaint=0
 function frame(now){
  requestAnimationFrame(frame)
  if(screen!=='game'||background||paused)return
  const was=g.phase
- const dt=last?Math.min(now-last,100):0
+ const dt=fx.step(last?Math.min(now-last,100):0)
  g.advance(dt);last=now
  if(g.events.length){
   if(g.level&&g.clears>=g.level.targetBridges&&g.events.some(e=>e.type==='bridge'))final=g.snapshot()
   g.events.splice(0).forEach(feedback);hud()
  }else if(was!==g.phase)hud()
  fx.render(dt/1000)
- if(was!=='idle'||g.phase!=='idle'||selected>=0){
-  draw(g,g.tray[selected],aim);flow(g.active)
+ const moving=was!=='idle'||g.phase!=='idle'
+ if(moving||selected>=0||(!s.reduced&&now-lastPaint>=66&&(g.moves||g.level))){
+  draw(g,g.tray[selected],aim,now)
+  lastPaint=now
  }
+ if(moving)flow(g.active)
  if(lesson){
   if(lesson===2&&g.phase==='idle'){lesson=3;guide()}
   if(g.state==='gameover'){g=new SandEngine({level:levels[0]});lesson=1;game()}
@@ -327,8 +347,9 @@ document.addEventListener('click',e=>{
  const id=b.id,n=Number(id.split('-')[1])
  if(id.startsWith('slot-'))return
  tap()
+ if(!tools.includes(id)&&id!=='haptics')haptic('light')
  if(tools.includes(id)){
-  if(!drag&&g.use(id)){selected=-1;tray();hud();haptic('medium')}
+  if(!drag&&g.use(id)){selected=-1;tray();hud()}
  }else if(['music','sound','colorblind','reduced'].includes(id)){
   s[id]=!s[id];audio(s,!background);apply();settings()
  }else if(id.startsWith('art-')&&s.gallery.includes(n)){
@@ -376,10 +397,11 @@ document.addEventListener('pointerdown',e=>{
 })
 document.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.id)return
- aim=point(e).x
+ const pos=point(e)
+ aim=pos.x
  if(!$('#ghost')&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)
   main.insertAdjacentHTML('beforeend','<div id="ghost">'+pieceHTML(g.tray[selected],$('#board').clientWidth/12)+'</div>')
- if($('#ghost'))Object.assign($('#ghost').style,{left:e.clientX+'px',top:e.clientY+'px'})
+ if($('#ghost'))Object.assign($('#ghost').style,{left:e.clientX+'px',top:e.clientY+'px',visibility:pos.inside?'hidden':'visible'})
 })
 function release(e){
  if(!drag||drag.id!==e.pointerId)return
@@ -393,6 +415,7 @@ document.addEventListener('pointerup',release)
 document.addEventListener('pointercancel',release)
 function activity(){
  background=!nativeActive||document.hidden;last=0
+ if(background)clearTimeout(echo)
  if(background&&drag)release({pointerId:drag.id})
  if(played)audio(s,!background)
 }

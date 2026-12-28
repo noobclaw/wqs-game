@@ -145,7 +145,7 @@ test('foreground refreshes purchases',async()=>{
 import {dailyLevel} from '../engine/levels.js'
 import {record,streak} from '../engine/storage.js'
 import {replay} from './solutions.mjs'
-import {mark,palettes,painter} from '../engine/paint.js'
+import {mark,palettes,painter,effects} from '../engine/paint.js'
 import {scenes} from '../engine/gallery.js'
 
 test('stone peak divides the same drop into two streams and preserves mass',()=>{
@@ -314,19 +314,21 @@ test('gallery milestones persist independently from UTC daily wins and streaks',
  save(m,s);assert.deepEqual(load(m),s)
 })
 async function audioFixture(t,initial='running'){
- const {audio}=await import('../engine/audio.js?'+t.name)
- const buffers=[],notes=[],buses=[],pending=[]
- const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){}})
+ const api=await import('../engine/audio.js?'+t.name)
+ const sources=[],buses=[],pending=[]
+ const param=()=>({value:0,cancelScheduledValues(){},setValueAtTime(v){this.value=v},linearRampToValueAtTime(v){this.value=v},setTargetAtTime(v){this.value=v}})
  function node(){
-  return {connect(n){return n},disconnect(){this.disconnected=true},frequency:param(),gain:param(),
-   start(time){this.started=true;this.time=time},stop(){this.stopped=true}}
+  return {connect(n){this.output=n;return n},disconnect(){this.disconnected=true},frequency:param(),gain:param(),
+   start(time){assert.ok(!this.started);this.started=true;this.time=time},stop(){this.stopped=true}}
  }
  let ctx
  class Context{
-  constructor(){ctx=this;this.state=initial;this.currentTime=0;this.sampleRate=8000}
-  createBuffer(_,size){const data=new Float32Array(size);return {getChannelData:()=>data}}
-  createBufferSource(){const n=node();buffers.push(n);return n}
-  createOscillator(){const n=node();notes.push(n);return n}
+  constructor(){ctx=this;this.state=initial;this.currentTime=0;this.sampleRate=48000}
+  createBuffer(numberOfChannels,length,sampleRate){
+   const data=Array.from({length:numberOfChannels},()=>new Float32Array(length))
+   return {numberOfChannels,length,sampleRate,duration:length/sampleRate,getChannelData:i=>data[i]}
+  }
+  createBufferSource(){const n=node();sources.push(n);return n}
   createBiquadFilter(){return node()}
   createGain(){const n=node();buses.push(n);return n}
   resume(){
@@ -337,73 +339,242 @@ async function audioFixture(t,initial='running'){
  }
  globalThis.window={AudioContext:Context}
  const prefs={sound:false,music:true,track:0}
- t.after(()=>{audio({sound:false,music:false,track:0});delete globalThis.window})
- return {audio,prefs,buffers,notes,buses,pending,context:()=>ctx}
+ t.after(()=>{api.audio({sound:false,music:false,track:0});delete globalThis.window})
+ const music=()=>sources.filter(n=>n.loop&&n.started&&n.buffer.numberOfChannels===2)
+ return {...api,prefs,sources,buses,pending,music,context:()=>ctx}
 }
 for(const signal of ['resume','statechange']){
  test('suspended BGM starts immediately and only once on '+signal,async t=>{
-  const {audio,prefs,notes,buses,pending,context}=await audioFixture(t,'suspended')
+  const {audio,prefs,music,buses,pending,context}=await audioFixture(t,'suspended')
   prefs.sound=true
-  audio(prefs)
+  const ready=audio(prefs)
   const ctx=context()
-  assert.equal(notes.length,0)
   assert.equal(pending.length,1)
   audio(prefs) // First touch while the startup request is still pending.
   assert.equal(pending.length,2)
+  await ready
+  assert.equal(music().length,0)
   ctx.currentTime=1
   ctx.state='running'
   if(signal==='resume'){pending.shift()();await Promise.resolve()}
-  else ctx.onstatechange?.()
-  assert.equal(notes.length,10)
-  assert.equal(notes[0].time,1)
-  ctx.onstatechange?.()
+  else ctx.onstatechange()
+  assert.equal(music().length,1)
+  const loop=music()[0]
+  assert.equal(loop.time,1)
+  ctx.onstatechange()
   pending.splice(0).forEach(resolve=>resolve())
-  audio(prefs)
-  await Promise.resolve()
-  assert.equal(notes.length,10)
+  await audio(prefs)
+  assert.equal(music().length,1)
 
   audio(prefs,false)
   assert.equal(ctx.state,'suspended')
   assert.equal(buses[0].gain.value,0)
-  assert.equal(buses[2].gain.value,0)
-  ctx.onstatechange?.()
+  assert.equal(loop.output.gain.value,0)
+  ctx.onstatechange()
   audio(prefs)
   ctx.currentTime=1.01
   ctx.state='running'
-  ctx.onstatechange?.()
-  assert.equal(notes.length,12)
-  assert.equal(notes[10].time,1.01)
+  ctx.onstatechange()
+  assert.equal(music().length,1)
+  assert.ok(!loop.stopped&&loop.output.gain.value>0,'resume from the paused sample')
   audio(prefs,false)
   ctx.state='running' // Late notification after backgrounding.
   pending.splice(0).forEach(resolve=>resolve())
   await Promise.resolve()
-  ctx.onstatechange?.()
-  assert.equal(notes.length,12)
-  assert.equal(buses[2].gain.value,0)
+  ctx.onstatechange()
+  assert.equal(music().length,1)
+  assert.equal(loop.output.gain.value,0)
   assert.equal(ctx.state,'suspended')
  })
 }
-test('offline audio schedules distinct tracks, stops old loops and mutes both buses on pause',async t=>{
- const {audio,prefs,buffers,notes,buses,context}=await audioFixture(t)
+function measure(data){
+ let power=0,peak=0
+ for(const v of data){power+=v*v;peak=Math.max(peak,Math.abs(v))}
+ return {rms:Math.sqrt(power/data.length),peak,seam:Math.abs(data[0]-data.at(-1))}
+}
+test('offline stereo masters autoplay, yield, loop cleanly and switch without stacking',async t=>{
+ const {audio,prefs,music,buses,context,tap,sources}=await audioFixture(t)
  audio(prefs,false);assert.equal(context(),undefined)
- audio(prefs)
+ prefs.sound=true
+ const ready=audio(prefs)
+ assert.equal(music().length,0)
+ tap()
+ assert.ok(sources.some(n=>!n.loop&&n.started),'tap before music is ready')
+ await ready
  const ctx=context()
- assert.equal(buffers.length,2);assert.equal(buffers[1].loop,true)
- assert.ok(buffers[1].buffer.getChannelData(0).some(v=>v!==0))
- assert.equal(buses[0].gain.value,0);assert.equal(buses[2].gain.value,.65)
- assert.equal(notes.length,10)
- const first=notes[0].frequency.value
- audio(prefs);assert.equal(buffers.length,2)
+ assert.equal(music().length,1)
+ await audio(prefs)
+ assert.equal(music().length,1)
  audio(prefs,false)
- assert.equal(ctx.state,'suspended');assert.equal(buses[2].gain.value,0)
- audio(prefs,true);assert.equal(ctx.state,'running');assert.equal(buffers.length,2)
- prefs.track=1;prefs.sound=true;audio(prefs)
- assert.equal(buffers[1].stopped,true);assert.equal(buses[2].disconnected,true)
- assert.notEqual(notes[10].frequency.value,first)
- assert.equal(buffers[2].started,true)
+ assert.equal(ctx.state,'suspended');assert.equal(music()[0].output.gain.value,0)
+ await audio(prefs,true);assert.equal(ctx.state,'running');assert.equal(music().length,1)
+ prefs.track=1;await audio(prefs)
+ assert.equal(music().length,2)
+ assert.equal(music()[0].stopped,true)
+ assert.ok(music()[1].output.gain.value>0)
+ const masters=music().map(n=>n.buffer)
+ assert.notDeepEqual(masters[0].getChannelData(0).slice(0,2048),masters[1].getChannelData(0).slice(0,2048))
+ for(const [track,b] of masters.entries()){
+  assert.equal(b.numberOfChannels,2)
+  assert.ok(b.duration>=48&&b.duration<=52)
+  const l=b.getChannelData(0),r=b.getChannelData(1)
+  let diff=0
+  for(let i=0;i<l.length;i++)diff+=(l[i]-r[i])**2
+  const spread=Math.sqrt(diff/l.length),channels=[measure(l),measure(r)]
+  const rms=Math.hypot(...channels.map(c=>c.rms))/Math.SQRT2,peak=Math.max(...channels.map(c=>c.peak))
+  t.diagnostic(JSON.stringify({track,duration:b.duration,rms,peak,spread,channels}))
+  for(const c of channels){
+   assert.ok(c.rms>=.04&&c.rms<=.14)
+   assert.ok(c.peak>=.35&&c.peak<=.60)
+   assert.ok(c.seam<.02)
+  }
+  assert.ok(spread>.005)
+  assert.ok(rms>=.055&&rms<=.095&&peak>=.42&&peak<=.48)
+ }
  prefs.music=false;audio(prefs)
- assert.equal(buffers[2].stopped,true);assert.equal(buses[0].gain.value,.45)
+ assert.equal(music()[1].stopped,true);assert.ok(buses[0].gain.value>0)
  prefs.sound=false;audio(prefs);assert.equal(ctx.state,'suspended')
+})
+test('stale bake cannot start a disabled or background loop',async t=>{
+ const {audio,prefs,music}=await audioFixture(t)
+ const first=audio(prefs)
+ prefs.track=1
+ const second=audio(prefs)
+ audio(prefs,false)
+ await Promise.all([first,second])
+ assert.equal(music().length,0)
+ await audio(prefs)
+ assert.equal(music().length,1)
+ prefs.music=false;audio(prefs)
+ assert.ok(music()[0].stopped)
+})
+test('mechanical cues and four bloom tiers have distinct audible waveforms, with spark cooldown',async t=>{
+ const {audio,prefs,sfx,tap,chord,context,sources,flow}=await audioFixture(t)
+ prefs.music=false;prefs.sound=true;audio(prefs)
+ const ctx=context(),signatures=new Set(),tails=[]
+ flow(180)
+ assert.ok(sources[0].output.output.gain.value>0)
+ flow(0);assert.equal(sources[0].output.output.gain.value,0)
+ for(const type of ['ice','magnet','vortex','leveler','tap',1,2,3,4,'spark']){
+  const count=sources.length
+  if(type==='tap')tap()
+  else if(typeof type==='number')chord(type)
+  else sfx(type)
+  assert.equal(sources.length,count+1)
+  const n=sources.at(-1)
+  assert.ok(n.started&&!n.loop&&n.output.gain.value>0)
+  for(let i=0;i<n.buffer.numberOfChannels;i++){
+   const {rms,peak}=measure(n.buffer.getChannelData(i))
+   assert.ok(rms>.002&&peak<=1,String(type))
+  }
+  const data=n.buffer.getChannelData(0)
+  signatures.add(Array.from(data.slice(0,1200),x=>Math.round(x*1000)).join())
+  if(typeof type==='number')tails.push(n.buffer.duration)
+ }
+ assert.equal(signatures.size,10)
+ assert.ok(tails.every((v,i)=>!i||v>tails[i-1]))
+ const count=sources.length
+ ctx.currentTime=.03;sfx('spark');assert.equal(sources.length,count)
+ ctx.currentTime=.3;sfx('spark');assert.equal(sources.length,count+1)
+ prefs.sound=false;audio(prefs);tap();sfx('ice');chord(4)
+ assert.equal(sources.length,count+1)
+})
+
+function surface(){
+ const rings=[],pulses=[],classes=new Set()
+ const ctx=new Proxy({
+  createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+  putImageData(img){this.bytes=new Uint32Array(img.data.buffer).slice()},
+  ellipse(x,y,r){rings.push([x,y,r])},
+  createLinearGradient(){pulses.push(this.shadowBlur);return {addColorStop(){}}}
+ },{get:(t,k)=>k in t?t[k]:(()=>{})})
+ const classList={add:k=>classes.add(k),remove:k=>classes.delete(k)}
+ return {ctx,rings,pulses,classes,closest:()=>({classList}),style:{},parentNode:{style:{}},getContext:()=>ctx}
+}
+test('hover paints mineral grains in the clamped footprint, preserving palette, pattern and RNG',()=>{
+ const g=new SandEngine({seed:42}),snap=g.snapshot()
+ function render(piece,x,patterns=false,p=palettes[0]){
+  const canvas=surface()
+  painter(canvas,p,patterns)(g,piece,x,0)
+  return canvas.ctx.bytes.slice(0,384*80)
+ }
+ const empty=render(),plain=render('T1',48),marked=render('T1',48,true)
+ assert.ok(!empty.some(Boolean))
+ assert.equal(plain.filter(Boolean).length,4*32*32)
+ assert.ok(new Set(plain).size>20)
+ assert.ok(plain[24*384+150]&&plain[55*384+192]&&!plain[55*384+150])
+ assert.notDeepEqual(plain,render('T1',48,false,palettes[2]))
+ assert.equal(marked.filter(v=>v===0xff2b2014).length,4*4*Array.from({length:256},(_,i)=>mark(1,i%16,i>>4)).filter(Boolean).length)
+ const shifted=render('T1',49,true)
+ for(let y=8;y<72;y++){
+  const row=y*384+144
+  assert.deepEqual(shifted.slice(row+4,row+100),marked.slice(row,row+96),'marks must move with the piece')
+ }
+ assert.deepEqual(render('I3',-100),render('I3',0))
+ assert.ok(render('I3',120)[24*384+383])
+ assert.deepEqual(g.snapshot(),snap)
+})
+test('sun glints and prism facets move only with motion enabled, without advancing the game',()=>{
+ const g=new SandEngine({level:levels[80]}),snap=g.snapshot()
+ for(const reduced of [false,true]){
+  const canvas=surface(),paint=painter(canvas,palettes[0],false,reduced)
+  paint(g,null,48,0)
+  const pixels=canvas.ctx.bytes,first=canvas.pulses.slice()
+  canvas.pulses.length=0
+  paint(g,null,48,800)
+  assert.ok(first.length)
+  assert.equal(first.some((v,i)=>v!==canvas.pulses[i]),!reduced)
+  assert.equal(pixels.some((v,i)=>v!==canvas.ctx.bytes[i]),!reduced)
+ }
+ assert.deepEqual(g.snapshot(),snap)
+})
+test('golden band expands after a 44ms chain hold and reduced motion skips both',()=>{
+ for(const reduced of [false,true])for(const combo of [1,2]){
+  const canvas=surface(),fx=effects(canvas,reduced)
+  fx.emit({type:'bridge',combo,y:120,groups:[Array.from({length:W},(_,i)=>120*W+i)]})
+  const hold=combo===2&&!reduced
+  assert.equal(fx.step(20),hold?0:20)
+  assert.equal(fx.step(30),hold?6:30)
+  assert.equal(fx.step(40),40)
+  fx.render(.02);fx.render(.15)
+  if(reduced)assert.deepEqual(canvas.rings,[])
+  else{
+   const [[x,y,r],last]=[canvas.rings[0],canvas.rings.at(-1)]
+   assert.ok(Math.abs(x-192)<3&&Math.abs(y-480)<4&&last[2]>r)
+   const count=canvas.rings.length
+   fx.render(1);assert.equal(canvas.rings.length,count)
+  }
+ }
+})
+test('presentation timing preserves the complete level 52 replay and Aurora state',()=>{
+ const level=levels[51],solved=replay(level)
+ for(const reduced of [false,true]){
+  const canvas=surface(),fx=effects(canvas,reduced),g=new SandEngine({level})
+  let pauses=0,chains=0,aurora=false
+  for(const move of solutions[51]){
+   assert.ok(g.drop(Math.floor(move/100),move%100))
+   for(let frame=0;frame<600&&g.phase!=='idle';frame++){
+    const ms=[9,17,25,16][frame%4],dt=fx.step(ms)
+    pauses+=ms-dt
+    g.advance(dt)
+    for(const event of g.events.splice(0)){
+     if(event.type==='bridge'&&event.combo>=2)chains++
+     fx.emit(event)
+    }
+    fx.render(dt/1000)
+    aurora||=canvas.classes.has('aurora')
+   }
+   assert.equal(g.phase,'idle')
+  }
+  assert.equal(g.state,'won')
+  assert.equal(g.maxCombo,4)
+  assert.ok(chains>=3)
+  assert.equal(pauses,reduced?0:44*chains)
+  assert.equal(aurora,!reduced)
+  fx.render(2)
+  assert.equal(canvas.classes.size,0)
+  assert.deepEqual(g.snapshot(),solved.snapshot())
+ }
 })
 test('free puzzle 17 earns usable energy and a chain adds a real bonus over separate clears',()=>{
  const game=new SandEngine({level:levels[16]})

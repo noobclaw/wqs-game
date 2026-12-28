@@ -1,4 +1,4 @@
-import {W,H,STONE,width,origin} from './sandEngine.js'
+import {W,H,STONE,width,origin,shapes} from './sandEngine.js'
 export const palettes=[
  ['Coastal Travertine','#152026','#efe9dd','#d96b43','#4c9a78','#3a75a8','#dfa636','#965b84'],
  ['Kyoto Matcha','#1a221d','#f2efe6','#6b9462','#d67449','#456280','#d9ae42','#8f5666'],
@@ -29,46 +29,70 @@ export function mark(c,x,y){
   case 5:return (Math.abs(x-8)<2&&Math.abs(y-8)<6)||(Math.abs(y-8)<2&&Math.abs(x-8)<6)
  }
 }
-function crystal(ctx,x,y,r,color){
+function crystal(ctx,x,y,r,color,pulse){
  x*=4;y*=4;r*=4
  ctx.save();ctx.translate(x,y)
  ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath()
+ ctx.shadowBlur=pulse*19;ctx.shadowColor=color
  const facet=ctx.createLinearGradient(-r,-r,r,r)
  facet.addColorStop(0,'#fff');facet.addColorStop(.46,color+'d8');facet.addColorStop(1,color+'55')
- ctx.fillStyle=facet;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke()
+ ctx.fillStyle=facet;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke();ctx.shadowBlur=0
  ctx.strokeStyle='#fff9';ctx.lineWidth=1.4;ctx.scale(.86,.86);ctx.stroke()
  ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r*.38,0);ctx.lineTo(0,r);ctx.lineTo(-r*.38,0);ctx.closePath()
- ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.fillStyle='#ffffff42';ctx.fill();ctx.stroke()
+ ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.fillStyle='rgba(255,255,255,'+(.26+pulse*.22)+')';ctx.fill();ctx.stroke()
  ctx.restore()
 }
-export function painter(canvas,p,patterns=false){
+export function painter(canvas,p,patterns=false,reduced=false){
  const ctx=canvas.getContext('2d'),image=ctx.createImageData(W*4,H*4)
  const pixels=new Uint32Array(image.data.buffer),lut=minerals(p)
  canvas.style.backgroundColor=p[2]
  canvas.style.backgroundBlendMode='multiply'
  if(p===palettes[0])canvas.style.backgroundBlendMode='normal'
- return (g,piece,x)=>{
+ function grain(i,c,tone,grid,ms,offset=0){
+  const X=4*(i%W),Y=4*Math.floor(i/W),at=X+4*W*Y+offset
+  const mineral=c>STONE?c-STONE:c,k=mineral*1024+tone*4
+  let light=0
+  if(ms!==undefined&&c<STONE&&tone%7===0){
+   const phase=(ms+X*9+Y*4+tone*113)%4900
+   if(phase<560)light=Math.sin(Math.PI*phase/560)**2
+  }
+  for(let y=0;y<4;y++)for(let j=0;j<4;j++){
+   let v=lut[k+((tone+y*7+j*3+y*j)&3)]
+   if(c===STONE){
+    if(y===0&&grid[i-W]!==STONE)v=0xffcadae4
+    if(y>=2&&grid[i+W]!==STONE)v=0xff384333
+   }
+   if(c>STONE&&y!==3)v=(X+Y)%32<12?0xffedd492:0xffffe2aa
+   if(light&&y<2&&j===1){
+    const a=light*(y ? .39 : .93)
+    const tint=(v,target)=>Math.round((v&255)*(1-a)+target*a)
+    v=0xff000000|tint(v,255)|(tint(v>>8,248)<<8)|(tint(v>>16,194)<<16)
+   }
+   if(patterns&&mark(mineral,X+j,Y+y))v=0xff2b2014
+   pixels[at+y*W*4+j]=v
+  }
+ }
+ return (g,piece,x,ms=performance.now())=>{
   pixels.fill(0)
+  const shimmer=!reduced&&g.phase==='idle'?ms:undefined
   for(let i=0;i<W*H;i++){
    const c=g.grid[i]
-   if(!c)continue
-   const X=4*(i%W),Y=4*Math.floor(i/W),at=X+4*W*Y
-   const mineral=c>STONE?c-STONE:c
-   const k=mineral*1024+(c===STONE?(i*17%256):g.tone[i])*4
-   for(let y=0;y<4;y++)for(let j=0;j<4;j++){
-    let v=lut[k+((g.tone[i]+y*7+j*3+y*j)&3)]
-    if(c===STONE){
-     if(y===0&&g.grid[i-W]!==STONE)v=0xffcadae4
-     if(y>=2&&g.grid[i+W]!==STONE)v=0xff384333
-    }
-    if(c>STONE&&y!==3)v=(X+Y)%32<12?0xffedd492:0xffffe2aa
-    if(patterns&&mark(mineral,X+j,Y+y))v=0xff2b2014
-    pixels[at+y*W*4+j]=v
+   if(c)grain(i,c,c===STONE?i*17%256:g.tone[i],g.grid,shimmer)
+  }
+  // Texture is anchored to the piece so grains travel with the pointer.
+  const left=piece?origin(piece,x)*4:0
+  if(piece)for(const [dx,dy] of shapes[piece[0]]){
+   for(let j=0;j<8;j++)for(let k=0;k<8;k++){
+    const u=8*dx+k,v=8*dy+j
+    grain(v*W+u,+piece[1],(u*73+v*157+u*v*31)&255,null,undefined,left+8*4*W)
    }
   }
   ctx.putImageData(image,0,0)
   ctx.save()
-  for(const [x,y,r,c] of g.level?.prisms??[])crystal(ctx,x,y,r,p[c+2])
+  for(const [x,y,r,c] of g.level?.prisms??[]){
+   const pulse=reduced?0:.52+.46*Math.sin(ms*.0024+x*.11)
+   crystal(ctx,x,y,r,p[c+2],pulse)
+  }
   for(const [x,y,w,h,c] of g.level?.ice??[]){
    if(g.grid[y*W+x]<=STONE)continue
    ctx.save();ctx.translate(4*x,4*y)
@@ -83,11 +107,31 @@ export function painter(canvas,p,patterns=false){
   ctx.fillStyle='#1520265a'
   for(let y=130;y<560;y+=69)for(const a of [3,377])ctx.fillRect(a,y,4,12)
   ctx.strokeStyle='rgba(201,104,75,.45)';ctx.setLineDash([7,7]);ctx.lineWidth=1.5
-  ctx.beginPath();ctx.moveTo(0,64);ctx.lineTo(384,64);ctx.stroke()
+  ctx.beginPath();ctx.moveTo(0,64)
+  if(piece){ctx.lineTo(left,64);ctx.moveTo(left+width(piece)*4,64)}
+  ctx.lineTo(384,64);ctx.stroke()
   if(piece){
-   const a=origin(piece,x)*4,w=width(piece)*4
-   ctx.fillStyle=p[+piece[1]+2]+'2b';ctx.fillRect(a,0,w,576)
-   ctx.strokeStyle=p[+piece[1]+2];ctx.strokeRect(a,1,w,572)
+   ctx.save()
+   const blocks=shapes[piece[0]],w=width(piece)*4,color=p[+piece[1]+2]
+   const bottom=blocks.some(([,y])=>y)?72:40
+   const glow=reduced ? .65 : .62+.32*Math.sin(ms*.004)
+   ctx.fillStyle=color+'1c';ctx.fillRect(left,bottom,w,576-bottom)
+   ctx.strokeStyle=color+'98';ctx.strokeRect(left,bottom,w,574-bottom)
+   ctx.setLineDash([])
+   ctx.shadowColor=color;ctx.shadowBlur=11;ctx.shadowOffsetY=5
+   ctx.lineWidth=3;ctx.strokeStyle=color
+   for(const [dx,dy] of blocks)ctx.strokeRect(left+32*dx+1.5,9.5+32*dy,29,29)
+   ctx.shadowBlur=ctx.shadowOffsetY=0;ctx.lineWidth=1.5
+   for(const [dx,dy] of blocks){
+    const u=left+32*dx,v=8+32*dy
+    ctx.strokeStyle='#fffa';ctx.beginPath();ctx.moveTo(u+1,v+29);ctx.lineTo(u+1,v+1);ctx.lineTo(u+30,v+1);ctx.stroke()
+    ctx.strokeStyle='#21170761';ctx.beginPath();ctx.moveTo(u+31,v+2);ctx.lineTo(u+31,v+31);ctx.lineTo(u+1,v+31);ctx.stroke()
+   }
+   ctx.translate(left+w/2,bottom+10+glow*4)
+   ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round'
+   ctx.globalAlpha=glow;ctx.strokeStyle=color;ctx.shadowColor='#fff7c4';ctx.shadowBlur=6
+   ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(0,6);ctx.lineTo(8,0);ctx.stroke()
+   ctx.restore()
   }
   if(g.wave){
    const {frame,groups}=g.wave,edge=Math.max(0,frame-13)*8
@@ -105,10 +149,17 @@ export function painter(canvas,p,patterns=false){
 // not sample the simulation RNG or require a live grid after a clear.
 export function effects(canvas,reduced){
  const c=canvas.getContext('2d')
- let particles=[],shake=0,sky=0,dirty=false,vortex=null
+ let particles=[],rings=[],hold=0,shake=0,sky=0,dirty=false,vortex=null
  function emit(e){
   if(reduced)return
   const ice=e.type==='ice',swirl=e.type==='vortex',spark=e.type==='spark'
+  if(e.type==='bridge'){
+   if(e.combo>=2)hold=44
+   for(const cells of e.groups){
+    const row=cells.reduce((sum,i)=>sum+Math.floor(i/W),0)/cells.length
+    rings.push({y:row*4+2,age:0,tier:Math.min(4,e.combo)})
+   }
+  }
   if(swirl)vortex={x:e.x*4,y:e.y*4,time:0}
   if(e.combo>=3){
    sky=1.6
@@ -119,16 +170,25 @@ export function effects(canvas,reduced){
    const stride=Math.max(1,Math.floor(cells.length/(spark?9:130)))
    for(let i=0;i<cells.length;i+=stride){
     const cell=cells[i],x=cell%W*4,y=Math.floor(cell/W)*4
-    const a=Math.atan2(y-e.y*4,x-e.x*4)
-    particles.push({x,y,a,ice,swirl,spark,cx:e.x*4,cy:e.y*4,
-     r:Math.hypot(y-e.y*4,x-e.x*4)+25,life:0,total:(spark?.22:.52)+Math.random()*.46,
+    const cx=swirl?e.x*4:x,cy=swirl?e.y*4:y
+    const a=swirl?Math.atan2(y-cy,x-cx):0
+    particles.push({x,y,a,ice,swirl,spark,cx,cy,
+     r:swirl?Math.hypot(y-cy,x-cx)+25:0,life:0,total:(spark ? .22 : .52)+Math.random()*.46,
      size:1+Math.random()*(ice?7:3),vx:Math.random()*96-48,vy:50+Math.random()*102})
    }
   }
   if(particles.length>600)particles=particles.slice(-600)
  }
+ // Only the presentation clock pauses. The engine still receives whole,
+ // ordered fixed steps and the remainder of the frame that ends the hold.
+ function step(ms){
+  const freeze=Math.min(hold,ms)
+  hold-=freeze
+  return ms-freeze
+ }
  function render(dt){
-  if(!dirty&&!particles.length&&!sky&&!vortex)return
+  if(!dirty&&!particles.length&&!sky&&!vortex&&!rings.length)return
+  if(hold)dt=0
   c.clearRect(0,0,384,576)
   shake=Math.max(0,shake-dt*21)
   canvas.parentNode.style.transform=shake?'translateX('+Math.sin(shake*4)*shake*.55+'px)':''
@@ -149,6 +209,20 @@ export function effects(canvas,reduced){
     c.fillRect(i*89%384,576-((i*123+sky*(175+i%5*55))%576),1.8,i%9+2)
    }
   }
+  rings=rings.filter(ring=>{
+   ring.age+=dt
+   const u=ring.age/.48
+   if(u>=1)return false
+   const radius=12+232*(1-(1-u)**2)
+   c.save()
+   c.globalAlpha=(1-u)**.8
+   c.beginPath();c.ellipse(192,ring.y,radius,radius*(.16+.028*ring.tier),0,0,2*Math.PI)
+   c.shadowColor='#ffae29';c.shadowBlur=14
+   c.strokeStyle='#ffb735ac';c.lineWidth=(5+2*ring.tier)*(1-u);c.stroke()
+   c.strokeStyle='#fff8c8';c.lineWidth=1.6+ring.tier*.45;c.stroke()
+   c.restore()
+   return true
+  })
   if(vortex){
    vortex.time+=dt
    const u=Math.min(1,vortex.time/1.05)
@@ -183,7 +257,7 @@ export function effects(canvas,reduced){
   }
   c.globalAlpha=1
   particles=particles.filter(b=>b.life<b.total)
-  dirty=particles.length||sky||shake||vortex
+  dirty=particles.length||sky||shake||vortex||rings.length
  }
- return {emit,render}
+ return {emit,render,step}
 }
