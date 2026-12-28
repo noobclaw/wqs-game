@@ -22,7 +22,7 @@ const persist=()=>save(storage,s)
 const chaptersKeys=['dunes','barriers','ice','gates','prisms']
 let fx,newArt=[],nativeActive=true,ending=0
 let t,p,screen,g,draw,last=0,paused=false,dialog='',selected=-1,drag=null,aim=48
-let background=false,lesson=0,returnTo,seed,archive=false,final,oldBest,theme,chapter=s.isPro?Math.min(5,Math.ceil(s.unlockedLevels/20)):1
+let background=document.hidden,lesson=0,returnTo,seed,archive=false,final,oldBest,theme,chapter=s.isPro?Math.min(5,Math.ceil(s.unlockedLevels/20)):1
 let price='',error='',busy=false,retry='price'
 const paths={
  magnet:'M4 4H9V14A3 3 0 0 0 15 14V4H20V14A8 8 0 0 1 4 14ZM4 9H9M15 9H20',
@@ -352,9 +352,15 @@ function point(e){
  return {x:(e.clientX-r.left)*W/r.width,inside:e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
 }
 let played=false
+function wakeAudio(){
+ played=true;audio(s,!background)
+}
+document.addEventListener('pointerdown',wakeAudio,true)
+document.addEventListener('touchstart',wakeAudio,{capture:true,passive:true})
+// Some gesture policies only grant playback when the first touch ends.
+document.addEventListener('touchend',wakeAudio,{capture:true,passive:true})
 document.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0)return
- played=true;audio(s,!background)
  if(screen!=='game'||paused||drag||g.phase!=='idle'||g.state!=='playing')return
  const slot=e.target.closest('.slot')
  if(!slot&&!(e.target.id==='board'&&selected>=0))return
@@ -400,4 +406,4 @@ window.addEventListener('resize',()=>{
   if(piece)$('#slot-'+i+' .piece').style.setProperty('--u',trayUnit(piece)+'px')
  })
 })
-apply();home();native('status');requestAnimationFrame(frame)
+apply();home();wakeAudio();native('status');requestAnimationFrame(frame)

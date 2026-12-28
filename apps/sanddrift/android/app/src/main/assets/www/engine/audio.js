@@ -1,4 +1,5 @@
 let ctx,volume,pour,musicBus,ambience,timer,current=-1,nextBeat,beat
+let wantsAudio=false,needsBeat=false
 const tracks=[
  {pace:.48,wind:420,chords:[[50,57,64,66,73],[47,54,62,69,76],[43,50,59,64,71],[45,52,62,67,71]],
   pattern:[0,3,null,4,2,null,1,null,0,null,2,4,null,3,null,null]},
@@ -15,10 +16,23 @@ function voice(f,t,length,level,ratio=1){
  osc.connect(env).connect(musicBus)
  osc.start(t);osc.stop(t+length)
 }
+// A single wake can resolve several resume() calls and fire statechange.
+function resumeMusic(){
+ if(ctx.state!=='running'){needsBeat=true;return}
+ // A gesture's pending resume can finish after the app was backgrounded.
+ if(!wantsAudio){ctx.suspend().catch(()=>{});return}
+ if(!needsBeat)return
+ needsBeat=false
+ if(musicBus&&musicBus.gain.value>0){
+  nextBeat=ctx.currentTime
+  schedule()
+ }
+}
 function schedule(){
  if(!musicBus||!musicBus.gain.value||ctx.state!=='running')return
  const song=tracks[current]
- nextBeat=Math.max(nextBeat,ctx.currentTime)
+ nextBeat=needsBeat?ctx.currentTime:Math.max(nextBeat,ctx.currentTime)
+ needsBeat=false
  while(nextBeat<ctx.currentTime+.35){
   const pos=beat%16,chord=song.chords[Math.floor(beat/16)%4]
   const hz=i=>440*2**((chord[i]-69)/12)
@@ -55,12 +69,13 @@ function music(track,noise){
 }
 let noise
 export function audio({sound,music:enabled,track},active=true){
- const running=active&&(sound||enabled)
- if(!ctx&&!running)return
+ wantsAudio=active&&(sound||enabled)
+ if(!ctx&&!wantsAudio)return
  if(!ctx){
   const Audio=window.AudioContext||window.webkitAudioContext
   if(!Audio)return
   ctx=new Audio()
+  ctx.onstatechange=resumeMusic
   volume=ctx.createGain();volume.connect(ctx.destination)
   const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buf.getChannelData(0)
   let a=0,b=0,c=0
@@ -81,8 +96,13 @@ export function audio({sound,music:enabled,track},active=true){
   music(enabled?track:-1,noise)
   if(musicBus)musicBus.gain.value=.65
  }
- if(running)ctx.resume().catch(()=>{})
- else ctx.suspend().catch(()=>{})
+ if(!wantsAudio){
+  needsBeat=true
+  ctx.suspend().catch(()=>{})
+ }else if(ctx.state!=='running'||needsBeat){
+  needsBeat=true
+  ctx.resume().then(resumeMusic).catch(()=>{})
+ }
 }
 export function flow(n){
  if(pour)pour.gain.setTargetAtTime(Math.min(.45,n/600),ctx.currentTime,.045)

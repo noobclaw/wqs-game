@@ -9,7 +9,7 @@ android {
         applicationId = "com.wqs.sanddrift"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
+        versionCode = 3
         versionName = "2.0"
     }
     signingConfigs {

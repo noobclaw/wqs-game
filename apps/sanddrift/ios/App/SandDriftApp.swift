@@ -37,6 +37,7 @@ struct Browser: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.mediaTypesRequiringUserActionForPlayback = []
         config.setURLSchemeHandler(Assets(), forURLScheme: "sanddrift")
         config.userContentController.add(context.coordinator, name: "sanddrift")
         if let value = UserDefaults.standard.string(forKey: "offlineProgress"),

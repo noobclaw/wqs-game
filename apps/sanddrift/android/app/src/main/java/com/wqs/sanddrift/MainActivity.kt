@@ -40,6 +40,7 @@ class MainActivity : Activity() {
         val assets = assetLoader(this)
         web.settings.apply {
             javaScriptEnabled = true
+            mediaPlaybackRequiresUserGesture = false
             domStorageEnabled = true
             allowFileAccess = false
             allowContentAccess = false

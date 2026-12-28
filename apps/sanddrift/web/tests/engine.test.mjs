@@ -313,30 +313,81 @@ test('gallery milestones persist independently from UTC daily wins and streaks',
  assert.equal(streak(s,d),3);assert.equal(streak(s,d+1),3);assert.equal(streak(s,d+2),0)
  save(m,s);assert.deepEqual(load(m),s)
 })
-test('offline audio schedules distinct tracks, stops old loops and mutes both buses on pause',async t=>{
- const {audio}=await import('../engine/audio.js')
- const buffers=[],notes=[],buses=[]
+async function audioFixture(t,initial='running'){
+ const {audio}=await import('../engine/audio.js?'+t.name)
+ const buffers=[],notes=[],buses=[],pending=[]
  const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){}})
  function node(){
   return {connect(n){return n},disconnect(){this.disconnected=true},frequency:param(),gain:param(),
-   start(){this.started=true},stop(){this.stopped=true}}
+   start(time){this.started=true;this.time=time},stop(){this.stopped=true}}
  }
  let ctx
  class Context{
-  constructor(){ctx=this;this.state='running';this.currentTime=0;this.sampleRate=8000}
+  constructor(){ctx=this;this.state=initial;this.currentTime=0;this.sampleRate=8000}
   createBuffer(_,size){const data=new Float32Array(size);return {getChannelData:()=>data}}
   createBufferSource(){const n=node();buffers.push(n);return n}
   createOscillator(){const n=node();notes.push(n);return n}
   createBiquadFilter(){return node()}
   createGain(){const n=node();buses.push(n);return n}
-  async resume(){this.state='running'}
+  resume(){
+   if(initial==='suspended')return new Promise(resolve=>pending.push(resolve))
+   this.state='running';return Promise.resolve()
+  }
   async suspend(){this.state='suspended'}
  }
  globalThis.window={AudioContext:Context}
  const prefs={sound:false,music:true,track:0}
  t.after(()=>{audio({sound:false,music:false,track:0});delete globalThis.window})
- audio(prefs,false);assert.equal(ctx,undefined)
+ return {audio,prefs,buffers,notes,buses,pending,context:()=>ctx}
+}
+for(const signal of ['resume','statechange']){
+ test('suspended BGM starts immediately and only once on '+signal,async t=>{
+  const {audio,prefs,notes,buses,pending,context}=await audioFixture(t,'suspended')
+  prefs.sound=true
+  audio(prefs)
+  const ctx=context()
+  assert.equal(notes.length,0)
+  assert.equal(pending.length,1)
+  audio(prefs) // First touch while the startup request is still pending.
+  assert.equal(pending.length,2)
+  ctx.currentTime=1
+  ctx.state='running'
+  if(signal==='resume'){pending.shift()();await Promise.resolve()}
+  else ctx.onstatechange?.()
+  assert.equal(notes.length,10)
+  assert.equal(notes[0].time,1)
+  ctx.onstatechange?.()
+  pending.splice(0).forEach(resolve=>resolve())
+  audio(prefs)
+  await Promise.resolve()
+  assert.equal(notes.length,10)
+
+  audio(prefs,false)
+  assert.equal(ctx.state,'suspended')
+  assert.equal(buses[0].gain.value,0)
+  assert.equal(buses[2].gain.value,0)
+  ctx.onstatechange?.()
+  audio(prefs)
+  ctx.currentTime=1.01
+  ctx.state='running'
+  ctx.onstatechange?.()
+  assert.equal(notes.length,12)
+  assert.equal(notes[10].time,1.01)
+  audio(prefs,false)
+  ctx.state='running' // Late notification after backgrounding.
+  pending.splice(0).forEach(resolve=>resolve())
+  await Promise.resolve()
+  ctx.onstatechange?.()
+  assert.equal(notes.length,12)
+  assert.equal(buses[2].gain.value,0)
+  assert.equal(ctx.state,'suspended')
+ })
+}
+test('offline audio schedules distinct tracks, stops old loops and mutes both buses on pause',async t=>{
+ const {audio,prefs,buffers,notes,buses,context}=await audioFixture(t)
+ audio(prefs,false);assert.equal(context(),undefined)
  audio(prefs)
+ const ctx=context()
  assert.equal(buffers.length,2);assert.equal(buffers[1].loop,true)
  assert.ok(buffers[1].buffer.getChannelData(0).some(v=>v!==0))
  assert.equal(buses[0].gain.value,0);assert.equal(buses[2].gain.value,.65)
