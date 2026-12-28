@@ -1,17 +1,18 @@
-// Original workshop score and foley. Bake mono buffers once, then let the
+// Original workshop score and foley. Bake PCM buffers once, then let the
 // audio clock handle playback and looping, even when rendering stalls.
 const rate=24000
 const sine=Float32Array.from({length:4096},(_,i)=>Math.sin(i*Math.PI/2048))
 const hz=key=>440*2**((key-69)/12)
 const beat=.8
-const lengths={bed:32*beat,cassette:4.16,musicbox:4.7,turntable:4.8,radio:3.85,
+const lengths={bed:64*beat,cassette:4.16,musicbox:4.7,turntable:4.8,radio:3.85,
   fan:3.3,torch:1.35,camera:.87,clock:1.72,pager:1.49,handheld:.63,
-  screw:.59,brush:.41,solder:.43,parts:.46,tweezers:.19,cover:.3,fail:.48,click:.11}
+  flip:.36,clink:.32,screw:.75,brush:.41,solder:.43,parts:.46,tweezers:.19,cover:.3,fail:.48,click:.11}
 function track(ctx,id){
-  const buffer=ctx.createBuffer(1,Math.round(lengths[id]*rate),rate)
+  const buffer=ctx.createBuffer(id==='bed'?2:1,Math.round(lengths[id]*rate),rate)
   const samples=buffer.getChannelData(0)
+  const right=id==='bed'?buffer.getChannelData(1):null
   // The piano tails wrap into the first bar. Other sounds have a finite release.
-  function note(time,freq,seconds,gain,{attack=.004,decay=5,bend=0,noise=0}={}){
+  function note(time,freq,seconds,gain,{attack=.004,decay=5,bend=0,noise=0,pan=0}={}){
     let at=Math.round(time*rate)
     const n=id==='bed'?Math.round(seconds*rate):Math.min(samples.length-at,Math.round(seconds*rate))
     const rise=Math.max(1,attack*rate),tail=Math.min(n*.15,rate*.019)
@@ -21,7 +22,10 @@ function track(ctx,id){
       if(at===samples.length)at=0
       if(noise)filtered+=noise*(Math.random()*2-1-filtered)
       const wave=noise?filtered:sine[phase&4095]
-      samples[at++]+=wave*gain*Math.min(1,i/rise,(n-1-i)/tail)
+      const v=wave*gain*Math.min(1,i/rise,(n-1-i)/tail)
+      samples[at]+=v*(1-pan)
+      if(right)right[at]+=v*(1+pan)
+      at++
       phase+=step;step+=glide;gain*=fall
     }
   }
@@ -44,28 +48,109 @@ function track(ctx,id){
   }
   return {buffer,note,hiss,tine,bell,vinyl}
 }
+// A pluck starts as two slopes meeting under the fingertip. Filter a little
+// pick noise into the displacement, then circulate it through a lossy bridge.
+function nylon(buffer,time,key,pan,gain){
+  const left=buffer.getChannelData(0),right=buffer.getChannelData(1)
+  const period=rate/hz(key),size=Math.floor(period),fraction=period-size
+  const string=new Float32Array(size),pick=.18+.12*Math.random()
+  let mean=0,finger=0
+  for(let i=0;i<size;i++){
+    const x=i/size
+    finger+=.32*(Math.random()-.5-finger)
+    string[i]=Math.min(x/pick,(1-x)/(1-pick))-.5+.36*finger
+    mean+=string[i]/size
+  }
+  for(let i=0;i<size;i++)string[i]-=mean
+  const loss=Math.exp(-3*period/rate),n=Math.round(rate*1.85)
+  let prev=string[size-1],lag=prev,at=Math.round(time*rate)
+  for(let i=0,k=0;i<n;i++){
+    const next=k+1===size?0:k+1
+    const current=string[k],smooth=.56*current+.22*(prev+string[next])
+    // Interpolate the fractional delay so the upper strings stay in tune.
+    string[k]=loss*(smooth+fraction*(lag-smooth))
+    lag=smooth;prev=current;k=next
+    const v=current*gain*Math.min(1,i/58,(n-i)/900)
+    left[at]+=v*(1-pan);right[at]+=v*(1+pan)
+    if(++at===left.length)at=0
+  }
+}
 async function score(ctx){
-  const {buffer,tine,vinyl}=track(ctx,'bed')
-  // Broken voicings in 4/4, with space between the answers of the upper voice.
+  const {buffer,note}=track(ctx,'bed')
+  const left=buffer.getChannelData(0),right=buffer.getChannelData(1)
+  // Bass, then four close voices. The second phrase climbs before returning
+  // to the suspended dominant. Let the overtones ring across the loop seam.
   const bars=[
     [41,52,57,60,67],[40,50,55,60,64],[38,48,53,57,64],[43,53,57,59,62],
-    [36,52,55,59,62],[45,52,55,60,64],[38,53,57,60,65],[43,53,57,60,62]
+    [36,52,55,59,62],[45,52,55,60,64],[38,53,57,60,65],[43,53,57,60,62],
+    [41,52,57,60,67],[43,50,55,59,64],[45,52,55,60,67],[40,50,55,59,64],
+    [38,53,57,60,64],[41,53,57,60,67],[36,52,55,59,64],[43,50,53,57,62]
   ]
-  const answers=[69,67,65,null,64,71,69,59]
-  for(const [i,[bass,...chord]] of bars.entries()){
-    // Yield between bars so the first tap can paint immediately.
-    await new Promise(resolve=>setTimeout(resolve,0))
-    const t=4*i*beat
-    tine(t,bass,.048,3.65)
-    chord.forEach((key,k)=>tine(t+.07+k*.034,key,.026,3.51))
-    if(answers[i])tine(t+beat*(i%2?2.54:2.06),answers[i],.025,2.45)
-    if(i%2)tine(t+beat*3.55,chord[2],.017,1.71)
+  const answers=[[76,81],[79],[72,76],[71],[69,72],[79],[76,74],[69]]
+  function felt(t,key){
+    const f=hz(key),pan=(key-57)*.018
+    note(t,0,.075,.018,{noise:.11,attack:.005,pan})
+    note(t,f,3.8,.014,{attack:.021,decay:3.8,pan})
+    note(t+.004,f*1.0017,3.2,.008,{attack:.032,decay:4,pan:pan+.19})
+    for(const [ratio,v] of [[2.001,.007],[3.006,.0035],[4.015,.0016]])
+      note(t,f*ratio,5/ratio,v,{attack:.012,pan})
   }
-  vinyl(0,lengths.bed,.004)
+  for(const [i,[bass,...chord]] of bars.entries()){
+    await new Promise(resolve=>setTimeout(resolve,0))
+    const t=4*i*beat,f=hz(bass)
+    note(t,f,3.75,.038,{attack:.075,decay:2.9})
+    note(t,f*2,2.92,.016,{attack:.046,decay:3.6})
+    note(t,f*3,1.43,.007,{attack:.023})
+    chord.forEach((key,k)=>felt(t+.055+.028*k,key))
+    const pattern=i%2?[0,2,1,3,2]:[1,2,3,1,2]
+    pattern.forEach((k,j)=>{
+      const when=t+beat*[.02,.54,1.49,2.05,3.03][j]+Math.random()*.014
+      nylon(buffer,when,chord[k],k%2?.31:-.34,j===0?.061:.047)
+    })
+    if(i>=8)answers[i-8].forEach((key,k)=>{
+      const at=t+beat*(k?2.56:1.02),pitch=hz(key)
+      note(at,pitch,2.42,.018,{attack:.012,pan:.28})
+      note(at,pitch*2.73,.84,.004,{attack:.009,pan:.18})
+      note(at,pitch*4.12,.32,.0017,{pan:.1})
+    })
+    // Soft, band-limited room noise and scattered droplets on the glass.
+    for(const pan of [-.66,.66])note(t,0,3.38,.005,{noise:.075,attack:.18,decay:0,pan})
+    for(let k=0;k<12;k++)note(t+Math.random()*3.2,0,.14,.008,
+      {noise:.19,attack:.008,pan:Math.random()-.5})
+  }
+  // Short, asymmetric room reflections. Work backwards and retain the small
+  // wraparound tail so each tap reads only the dry signal.
+  const tailL=left.slice(-883),tailR=right.slice(-613)
+  for(let end=left.length;end>0;end-=rate*beat*4){
+    await new Promise(resolve=>setTimeout(resolve,0))
+    for(let i=end-1;i>=end-rate*beat*4;i--){
+      left[i]+=.12*(i<613?tailR[i]:right[i-613])
+      right[i]+=.14*(i<883?tailL[i]:left[i-883])
+    }
+  }
+  // Normalize the finished mix with one gain to preserve the stereo balance.
+  let peak=0
+  for(let i=0;i<left.length;i++){
+    peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]))
+  }
+  if(peak>0){
+    const gain=.45/peak
+    for(let i=0;i<left.length;i++){
+      left[i]*=gain
+      right[i]*=gain
+    }
+  }
   return buffer
 }
 function effect(ctx,id){
   const {buffer,note,hiss,tine,bell,vinyl}=track(ctx,id)
+  function clink(t){
+    for(const [f,v] of [[1490,.071],[2347,.041],[3881,.019]]){
+      note(t,f,.29,v,{attack:.001,decay:6})
+      note(t+.043,f*.97,.17,v*.37)
+    }
+    hiss(t,.035,.089,.56)
+  }
   switch(id){
     case 'cassette':
       hiss(0,4,.016,.45,.5)
@@ -130,21 +215,37 @@ function effect(ctx,id){
       hiss(0,3.29,.43,.052,.97,.93)
       note(0,87,3.28,.113,{bend:96,attack:1.1,decay:1.34})
       break
+    case 'flip':
+      hiss(0,.25,.24,.068,4,.012)
+      note(.007,112,.34,.21,{bend:-55,attack:.008,decay:6})
+      note(.029,181,.18,.068,{bend:-68})
+      hiss(.042,.17,.079,.22)
+      break
+    case 'clink':clink(0);break
     case 'screw':
       for(let i=0;i<6;i++)note(i*.037,760+130*i,.045,.095)
-      bell(.31,97,.087,.265)
+      clink(.425)
       break
     case 'brush':
-      for(let i=0;i<3;i++)hiss(.104*i,.196,.16,.28,2.9,.029)
+      for(let i=0;i<3;i++){
+        hiss(.104*i,.196,.16,.28,2.9,.029)
+        hiss(.104*i,.18,.22,.059,2,.042)
+        for(let k=0;k<6;k++)hiss(.104*i+.014*k,.031,.046,.61)
+      }
       break
     case 'solder':
-      hiss(0,.42,.133,.69,3)
+      hiss(0,.42,.113,.69,3)
+      hiss(.04,.38,.19,.13,2,.055)
+      note(.015,520,.092,.049,{bend:-273})
       for(let i=0;i<7;i++)hiss(i*.052,.028,.188)
       note(.24,3896,.17,.032)
       break
     case 'parts':bell(0,80,.14,.36);bell(.074,87,.107,.38);break
     case 'tweezers':note(0,2134,.17,.082);hiss(.051,.093,.09);break
-    case 'cover':hiss(0,.25,.23,.32);note(.036,183,.225,.22,{bend:-97});break
+    case 'cover':
+      hiss(0,.25,.21,.32);note(.036,183,.225,.22,{bend:-97})
+      hiss(.067,.22,.18,.09,3,.04);note(.094,368,.15,.056,{bend:-63})
+      hiss(.106,.054,.13,.52);break
     case 'fail':note(0,183,.47,.16,{bend:-116,decay:3});note(0,377,.45,.06,{bend:-234});break
     case 'click':hiss(0,.043,.067);note(0,550,.105,.091);break
   }

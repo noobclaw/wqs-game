@@ -5,7 +5,7 @@ import {load,save} from './engine/storage.js'
 import {languages,messages} from './engine/i18n.js'
 import {resume,sound,audioRunning} from './engine/audio.js'
 import {certificate} from './engine/shareCard.js'
-import {preload,ensureDeviceArt,particles,paintGauge,alive,targets,render,nearestPart} from './deviceRenderer.js'
+import {preload,ensureDeviceArt,particles,paintGauge,paintVignette,turnEnd,alive,targets,render,nearestPart} from './deviceRenderer.js'
 
 const app=document.querySelector('main'), privacy='https://bigpump.cc/privacy/'
 let db
@@ -40,7 +40,8 @@ function mail(id,reply=false){
   const who=stories[p.language][device]
   const body=final?epilogues[p.language]:who.letters[Number(n)-1][Number(reply)]
   const stamp=final?'emblem':device
-  return '<article class="paper"><div class="postmark">'+pic(stamp)+'</div><small>'+
+  return '<article class="paper"><canvas class="vignette" aria-hidden="true" data-device="'+device+'"></canvas>'+
+    '<div class="postmark">'+pic(stamp)+'</div><small>'+
     t(final?'finale':reply?'postcard':'letter')+'</small><h2>'+(final?'Pocket Rewind':who.name)+'</h2>'+
     (final?'':'<div class="role">'+who.role+' · '+t(device)+' '+n+'/3</div>')+
     '<p>'+body+'</p><footer>✦　'+(final?t('shelf'):who.memory)+'</footer></article>'
@@ -75,8 +76,8 @@ function dailyBadges(){
 }
 function postcard(){
   return top(t('alive'),'<span class="ok">'+t('fixed')+'</span>')+
-    '<div class="revival"><canvas id="revive"></canvas><canvas id="dust"></canvas></div>'+
-    mail(job.id,true)+(epilogueUnlocked(p)?primary('book',t('finale')):'')+primary('certificate',t('cert'))
+    '<div class="revival"><div class="print"><canvas id="revive"></canvas><canvas id="dust"></canvas></div></div>'+
+    mail(job.id,true)+'<div class="pair">'+(epilogueUnlocked(p)?btn('book',t('finale')):'')+primary('certificate',t('cert'))+'</div>'
 }
 function bridge(action,value=''){
   const body={action,value}
@@ -142,7 +143,7 @@ function work(){
   const stage=tuning?3:['diagnostic','teardown','repair','reassemble'].indexOf(job.stage)+1
   const [task,required]=plan(),fault=pending(job).find(f=>f.id===focus)
   const info=job.coverRemoved&&inspectorData[focus]?.[p.language]
-  const failed=fx.type==='power'&&job.stage==='teardown'&&now()-fx.time<1.05
+  const failed=fx.type==='power'&&fx.turn&&!reduced()
   const tag=feedback||(fault&&(cozy||job.progress[focus])?t(job.progress[focus]?'missing':fault.issue):
     job.stage==='teardown'?job.out.filter(Boolean).length+'/4':job.stage==='repair'?pending(job).length+' / '+job.faults.length:'')
   let detail=failed?t('diagnostic')+' · '+t(job.device):info&&!hint?info.description:
@@ -189,7 +190,7 @@ function paywall(){
     '</div></div><div class="stack panel">'+['more','sandbox','daily','ads'].map(k=>'<div class="benefit">'+t(k)+'</div>').join('')+
     '</div>'+banner()+primary('buy',busy?'…':(price ? t('buy')+' · '+price : t('buy')))+btn('restore',t('restore'),'hint')
 }
-let context,card,last=0,artChanged=false
+let context,card,last=0,artChanged=false,lamp=0,hand=0
 function draw(){
   document.documentElement.lang=p.language
   app.dataset.mat=p.mat
@@ -202,6 +203,7 @@ function draw(){
   for(const canvas of app.querySelectorAll('canvas'))canvas.width=0
   context=card=overlay=revival=null
   app.innerHTML='<section class="'+screen+'">'+views[screen]()+'</section>'
+  for(const scene of app.querySelectorAll('.vignette'))paintVignette(scene,scene.dataset.device,screen!=='letter')
   stroke=null
   const canvas2d=(id,h=480)=>{
     const canvas=document.getElementById(id),d=Math.max(2,Math.min(3,devicePixelRatio))
@@ -211,8 +213,14 @@ function draw(){
   }
   if(screen==='work'||screen==='postcard'){
     overlay=canvas2d('dust',screen==='work'?480:230)
-    if(screen==='work')context=canvas2d('bench')
-    else revival=canvas2d('revive',230)
+    if(screen==='work'){
+      context=canvas2d('bench')
+      if(fx.turn&&!reduced()){
+        const scene=context.canvas.parentElement
+        scene.dataset.turning=fx.type
+        if(fx.type==='power')scene.style.pointerEvents='none'
+      }
+    }else revival=canvas2d('revive',230)
   }
   if(screen==='result'){
     overlay=canvas2d('dust')
@@ -226,15 +234,13 @@ function paint(){
   artChanged=false
   const time=now(),age=time-fx.time,quiet=reduced()
   if(screen==='work'){
-    render(context,job,time,fx,tool,focus,quiet,cleaned,stroke)
-    if(fx.type==='part'&&fx.tool==='parts'&&!quiet&&age<.19){
-      context.canvas.style.transform='translateY('+Math.sin(age*105)*2*(1-age/.19)+'px)'
-    }else context.canvas.style.transform=''
+    lamp=quiet?0:lamp+(hand-lamp)*.14
+    render(context,job,time,fx,tool,focus,quiet,cleaned,stroke,lamp)
     if(job.stage==='calibration')paintGauge(document.querySelector('#wave').getContext('2d'),gauge,job.calibration,quiet?0:time)
   }
   if(screen==='postcard'){
     revival.clearRect(0,0,390,230)
-    revival.save();revival.translate(195,115);revival.scale(.31,.31)
+    revival.save();revival.translate(195,115);revival.scale(.29,.29)
     alive(revival,job.device,quiet?1:age,true,job.id)
     revival.restore()
   }
@@ -245,9 +251,20 @@ function effects(){
 }
 function animate(ms){
   if(paused)return
+  if(screen==='work'&&fx.turn&&(reduced()||now()-fx.time>=fx.turn)){
+    const late=now()-fx.time-fx.turn
+    fx.turn=0
+    if(!reduced()&&late<.15)clickSound('flip')
+    if(fx.type==='power')draw()
+    else{
+      // Keep an in-progress press on the final power button intact.
+      delete context.canvas.parentElement.dataset.turning
+      paint()
+    }
+  }
   if(stroke)advanceStroke()
   if(['work','postcard','result'].includes(screen)&&(artChanged||!reduced()||now()-fx.time<1.2||stroke)){
-    if(artChanged||stroke||fx.type==='screw'&&now()-fx.time<.45||ms-last>32){paint();last=ms}
+    if(artChanged||stroke||fx.turn||fx.type==='screw'&&now()-fx.time<.45||ms-last>32){paint();last=ms}
     effects()
   }
   frame=requestAnimationFrame(animate)
@@ -264,7 +281,7 @@ function enter(id,sandbox=false,replay=false,reset=false){
   go(personal()&&!reset?'letter':'work')
 }
 function action(type,target){
-  if(fx.type==='power'&&now()-fx.time<1.05)return
+  if(fx.type==='power'&&fx.turn&&!reduced())return
   feedback='';hint=false
   if(type==='part'&&(tool==='inspect'||!tool||!pending(job).some(f=>f.id===target)))type='inspect'
   const result=act(job,{type,target,tool})
@@ -274,6 +291,7 @@ function action(type,target){
   }
   if(type==='inspect'){focus=target;persist();clickSound();draw();return}
   fx={time:now(),type,target,tool}
+  fx.turn=reduced()?0:turnEnd(job,fx)
   if(type==='cover')tool=''
   if(['cover','part','calibrate'].includes(type))focus=guided(job)?pending(job)[0]?.id||'':''
   if(job.powerOk){
@@ -286,11 +304,6 @@ function action(type,target){
   }else{
     clickSound(type==='power'?'fail':type==='part'?tool:type)
     draw()
-    if(type==='power'){
-      const test=fx
-      document.querySelector('.scene').style.pointerEvents='none'
-      setTimeout(()=>{if(fx===test&&screen==='work')draw()},1060)
-    }
   }
 }
 function store(action){
@@ -352,7 +365,12 @@ app.onpointerdown=e=>{
     dx:0,amount:cleaned[id]||0,base:cleaned[id]||0}
   paint()
 }
+app.onpointerleave=()=>{hand=0}
 app.onpointermove=e=>{
+  if(context&&e.isPrimary&&!reduced()){
+    const b=context.canvas.getBoundingClientRect()
+    hand=64*((e.clientX-b.left)/b.width-.5)
+  }
   if(!stroke||e.pointerId!==stroke.pointer)return
   const dx=Math.max(-34,Math.min(34,e.clientX-stroke.x))
   if(Math.abs(e.clientY-stroke.y)>45||Math.abs(e.clientX-stroke.x)>70){

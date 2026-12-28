@@ -113,18 +113,27 @@ main[data-mat="2"]:before{background:radial-gradient(ellipse at 68% 33%,#ffcb786
 .swatch{width:44px;height:44px}
 #dust,.revival canvas{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}
 .revival,.certificate{position:relative;align-self:center;width:100%;max-width:390px}
-.revival{aspect-ratio:390/230;filter:drop-shadow(0 10px 8px #140a02aa)}
+/* A taped print with a deeper paper margin under the photograph. */
+.revival{width:min(94%,34dvh,320px);padding:9px 9px 20px;background:linear-gradient(126deg,#fffbea,#e9d8b6);border-radius:3px;box-shadow:0 2px #bba37d,1px 8px 14px #12090188;transform:rotate(-1.3deg)}
+.print{position:relative;aspect-ratio:390/230;background:radial-gradient(ellipse at 40% 30%,#9b7450,#46342a 68%,#241f1c);box-shadow:inset 0 2px 6px #16090097}
+#revive{filter:drop-shadow(2px 5px 4px #140a02aa)}
+.revival:after{content:'';position:absolute;top:-6px;left:34%;width:32%;height:16px;transform:rotate(4deg);background:repeating-linear-gradient(110deg,#efca82c9 0 6px,#ffe5a7cf 6px 8px);box-shadow:0 1px 2px #5b300633}
+.postcard{gap:clamp(9px,1.8dvh,17px)}
+.postcard .revival,.postcard .pair,.letter .primary{margin-top:auto}
+.postcard .pair .btn{flex:1;font-size:15px}
+.postcard header .ok{flex-shrink:0;max-width:43%;text-align:center;overflow-wrap:anywhere}
 #card{display:block;margin:auto}
-.letter,.book,.postcard{justify-content:flex-start;gap:18px}
-.letter .paper{margin:auto 0}
-.paper{position:relative;color:#49331b;padding:28px 24px 23px;box-shadow:0 2px #dac287,0 5px #83683d,0 12px 23px #10070177,inset 0 0 26px #c4955040;border-radius:6px;background:radial-gradient(ellipse at 34% 33%,#fff9e6,#f5e4be);border-top:6px solid transparent;border-image:repeating-linear-gradient(115deg,#a8472f 0 14px,#ffeec8 14px 24px,#266454 24px 38px,#ffeec8 38px 48px) 6}
+.letter,.book,.postcard{justify-content:flex-start}
+.letter,.book{gap:18px}
+.vignette{display:block;width:100%;height:auto;aspect-ratio:320/104;margin-bottom:14px;border-radius:3px;box-shadow:0 1px 2px #5d391943}
+.paper{position:relative;color:#49331b;padding:15px 17px 18px;box-shadow:0 2px #dac287,0 5px #83683d,0 12px 23px #10070177,inset 0 0 26px #c4955040;border-radius:6px;background:radial-gradient(ellipse at 34% 33%,#fff9e6,#f5e4be);border-top:6px solid transparent;border-image:repeating-linear-gradient(115deg,#a8472f 0 14px,#ffeec8 14px 24px,#266454 24px 38px,#ffeec8 38px 48px) 6}
 .paper small{display:block;color:#994c2f;max-width:68%;line-height:1.5}
-.paper h2{margin:14px 0 5px;font-size:27px;color:#1e4c3b;max-width:70%}
+.paper h2{margin:4px 0;font-size:26px;color:#1e4c3b;max-width:70%}
 .paper .role{color:#775737;font-size:12px;max-width:78%}
-.paper p{font:500 19px/32px 'Bradley Hand','Kaiti SC','Kaiti TC','STKaiti','YuMincho',Georgia,serif;margin:22px 0;background:repeating-linear-gradient(transparent 0 31px,#72472830 31px 32px);overflow-wrap:anywhere}
+.paper p{--rule:29px;clear:both;font:500 18px/var(--rule) 'Bradley Hand','Kaiti SC','Kaiti TC','STKaiti','YuMincho',Georgia,serif;margin:14px 0;background:repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px),#72472830 calc(var(--rule) - 1px) var(--rule));overflow-wrap:anywhere}
 .paper footer{color:#945030;font:italic bold 15px Georgia,serif;text-align:right}
-.postmark{position:absolute;top:19px;right:18px;transform:rotate(7deg);padding:5px;background:#c2d1ad;outline:3px dotted #b19c6b;border:3px solid #fff9e7;box-shadow:0 2px 3px #4c350b50}
-.postmark img{display:block;width:60px;height:55px}
+.postmark{position:relative;float:right;margin:2px 4px 8px 12px;transform:rotate(7deg);padding:5px;background:#c2d1ad;outline:3px dotted #b19c6b;border:3px solid #fff9e7;box-shadow:0 2px 3px #4c350b50}
+.postmark img{display:block;width:51px;height:46px}
 .postmark:after{content:'◀◀';position:absolute;color:#aa5436ad;font:bold 14px Georgia;line-height:41px;bottom:-9px;left:-16px;width:41px;height:41px;text-align:center;border:4px double #aa54369c;border-radius:50%;transform:rotate(-32deg)}
 .entry{display:flex;gap:3px;align-items:center;min-height:80px;font-size:15px}
 .entry+.entry{border-top:1px solid #ffffff28}
@@ -142,13 +151,28 @@ main[data-mat="2"]:before{background:radial-gradient(ellipse at 68% 33%,#ffcb786
 @media(max-width:350px){.entry img{display:none}.hot.part{min-width:34px;min-height:34px}.paper{padding:18px}.postmark img{width:47px;height:46px}}
 @media(prefers-reduced-motion:no-preference){main[data-reduced="false"] .paper{animation:unfold .35s ease-out}}
 @keyframes unfold{from{transform:translateY(10px) rotate(-2deg);opacity:.4}}
-.letter{justify-content:center}
-.letter header{position:absolute;top:max(16px,env(safe-area-inset-top));left:5%;right:5%}
-.letter{padding-top:65px}
-.letter .paper{margin:0 0 28px;isolation:isolate;box-shadow:0 2px #dac287,0 5px #83683d,0 14px #225040,0 16px #c6a468,0 30px 24px #10070180}
-.letter .paper:before{content:'';position:absolute;top:-90px;left:4%;right:4%;height:90px;background:linear-gradient(167deg,#4c8167,#183e31);clip-path:polygon(0 100%,50% 0,100% 100%)}
+.letter header{margin-bottom:90px}
+.letter .paper{margin:auto 0 20px;isolation:isolate;box-shadow:0 2px #dac287,0 5px #83683d,0 14px #225040,0 16px #c6a468,0 30px 24px #10070180}
+.letter .paper:before{content:'';position:absolute;top:-96px;left:4%;right:4%;height:90px;background:linear-gradient(167deg,#4c8167,#183e31);clip-path:polygon(0 100%,50% 0,100% 100%)}
 .letter .paper:after{content:'✦';position:absolute;left:calc(50% - 21px);top:-62px;border:3px double #ffb878;background:#983f26;border-radius:50%;box-shadow:0 3px 6px #0008;text-align:center;line-height:38px;color:#ffd39a;width:38px}
-@media(max-height:720px){.letter{justify-content:flex-start;padding-top:0}.letter header{position:static;margin-bottom:90px}}
+@media(max-height:740px){
+  .postcard,.letter{gap:9px}
+  .letter header,.postcard header{min-height:44px}
+  .letter header{margin-bottom:58px}
+  .postcard header h1{font-size:22px}
+  .letter .paper:before{height:58px;top:-64px}
+  .letter .paper:after{top:-47px;line-height:32px;width:32px;left:calc(50% - 19px)}
+  .revival{width:min(76%,31dvh);padding:7px 7px 14px}
+  .paper{padding:10px 14px 12px}
+  .vignette{margin-bottom:9px}
+  .paper h2{font-size:22px;margin:1px 0}
+  .paper p{--rule:22px;font-size:16px;margin:8px 0}
+  .paper footer{font-size:13px}
+  .postmark{padding:3px}
+  .postmark img{width:43px;height:37px}
+  .postmark:after{width:31px;height:31px;line-height:31px;left:-12px}
+  .postcard .btn.primary,.letter .btn.primary{min-height:48px}
+}
 .badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;color:var(--amber)}
 .badges small{background:#324539;border:1px solid #d6a652;border-radius:20px;padding:9px}
 .gauge{height:182px;top:calc(66.6667% - 138px);display:flex;flex-direction:column;justify-content:end;align-items:center}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {resume,sound} from '../engine/audio.js'
+import {resume,sound,audioRunning} from '../engine/audio.js'
 
 // Record the PCM actually sent to the audio device, without using a loudspeaker.
 const played=[]
@@ -8,9 +8,8 @@ let instances=0,context
 class Context {
   constructor(){instances++;context=this;this.state='running';this.currentTime=1;this.destination={}}
   createBuffer(channels,n,rate){
-    assert.equal(channels,1)
-    const samples=new Float32Array(n)
-    return {duration:n/rate,sampleRate:rate,getChannelData:()=>samples}
+    const samples=Array.from({length:channels},()=>new Float32Array(n))
+    return {numberOfChannels:channels,duration:n/rate,sampleRate:rate,getChannelData:i=>samples[i]}
   }
   createBufferSource(){
     return {
@@ -19,7 +18,7 @@ class Context {
     }
   }
   createGain(){
-    const gain={value:1,setValueAtTime(x){this.value=x},linearRampToValueAtTime(x){this.value=x},cancelScheduledValues(){}}
+    const gain={ramps:[],value:1,setValueAtTime(x){this.value=x},linearRampToValueAtTime(x){this.ramps.push(x);this.value=x},cancelScheduledValues(){}}
     return {gain,connect(to){this.to=to}}
   }
   async suspend(){this.state='suspended'}
@@ -28,15 +27,27 @@ class Context {
 function verify(source){
   const {buffer,to}=source
   assert.ok(to===context.destination||to.to===context.destination)
-  let peak=0,total=0
-  const data=buffer.getChannelData(0)
-  for(const v of data){
-    peak=Math.max(peak,Math.abs(v))
-    total+=v*v
+  let energy=0
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+    let peak=0,total=0
+    const data=buffer.getChannelData(channel)
+    for(const v of data){
+      peak=Math.max(peak,Math.abs(v))
+      total+=v*v
+    }
+    const rms=Math.sqrt(total/data.length)
+    if(source.loop){
+      console.log('bed',buffer.duration,'s channel',channel,'RMS',rms,'peak',peak)
+      assert.ok(rms>=.04&&rms<=.14,`bed channel ${channel} rms ${rms}`)
+      assert.ok(peak>=.35&&peak<=.60,`bed channel ${channel} peak ${peak}`)
+      assert.ok(Math.abs(data[0]-data.at(-1))<.02,'seamless loop wrap')
+    }else{
+      assert.ok(Number.isFinite(rms)&&rms>.001&&peak>.01&&peak<=.99,`channel ${channel} rms ${rms} peak ${peak}`)
+      assert.ok(Math.abs(data[0]-data.at(-1))<.01,'no discontinuity at the ends')
+    }
+    energy+=total
   }
-  assert.ok(peak>.01&&peak<1,'finite, audible signal with headroom')
-  assert.ok(Math.abs(data[0]-data.at(-1))<.01,'no discontinuity at the ends')
-  return total
+  return energy
 }
 test('independent ambient session, continuous loop, pause, resume and one-shot cancellation',async()=>{
   globalThis.window={AudioContext:Context,navigator:{audioSession:{}}}
@@ -53,7 +64,12 @@ test('independent ambient session, continuous loop, pause, resume and one-shot c
     assert.equal(window.navigator.audioSession.type,'ambient')
     const bed=played[0]
     assert.equal(bed.loop,true)
-    assert.ok(bed.buffer.duration>=20)
+    assert.equal(bed.buffer.numberOfChannels,2)
+    assert.equal(bed.buffer.duration,51.2)
+    const l=bed.buffer.getChannelData(0),r=bed.buffer.getChannelData(1)
+    let side=0
+    for(let i=0;i<l.length;i++)side+=(l[i]-r[i])**2
+    assert.ok(Math.sqrt(side/l.length)>.001,'stereo spread')
     verify(bed)
     sound('click')
     await resume(true,true)
@@ -63,10 +79,12 @@ test('independent ambient session, continuous loop, pause, resume and one-shot c
     verify(played[1])
     await resume(false,false)
     assert.equal(context.state,'suspended')
+    assert.equal(audioRunning(),false)
     assert.equal(played[1].stopped,true)
     assert.equal(bed.to.gain.value,0)
     await resume(true,true)
     assert.equal(bed.to.gain.value,1)
+    assert.equal(audioRunning(),true)
     assert.equal(played.length,2,'a visibility pause must not restart the score')
     assert.equal(context.state,'running')
     await resume(true,false)
@@ -85,12 +103,14 @@ test('independent ambient session, continuous loop, pause, resume and one-shot c
       output.onended()
     }
     assert.equal(unique.size,10)
-    for(const tool of ['click','fail','brush','solder','tweezers','parts','cover']){
+    const tools=new Set()
+    for(const tool of ['click','fail','brush','solder','tweezers','parts','cover','flip','clink']){
       const before=played.length
       sound(tool)
       assert.equal(played.length,before+1)
-      verify(played.at(-1))
+      tools.add(verify(played.at(-1)))
     }
+    assert.equal(tools.size,9,'no click fallbacks')
     await resume(false,true)
     assert.equal(played.at(-1).loop,true)
     assert.equal(played.at(-1).buffer,bed.buffer)
@@ -108,12 +128,17 @@ test('cold start without user activation plays once and restores an interrupted 
   const bed=played[0]
   assert.equal(bed.loop,true)
   verify(bed)
+  audio.sound('alive','radio')
+  assert.deepEqual(bed.to.gain.ramps,[.18,1])
+  played.at(-1).onended()
   context.state='interrupted'
+  assert.equal(audio.audioRunning(),false)
   bed.to.gain.value=0
   await audio.resume(true,true)
   assert.equal(context.state,'running')
   assert.equal(bed.to.gain.value,1)
-  assert.equal(played.length,1)
+  assert.equal(audio.audioRunning(),true)
+  assert.equal(played.filter(s=>s.loop).length,1)
 })
 
 test('suspension during composition waits for running, including a rejected resume',async t=>{
@@ -134,4 +159,22 @@ test('suspension during composition waits for running, including a rejected resu
   assert.equal(played.length,1)
   verify(played[0])
   assert.equal(played[0].loop,true)
+})
+
+test('a first tool tap can play while the 16-bar arrangement is still baking',async t=>{
+  played.length=0
+  globalThis.window={AudioContext:Context,navigator:{userActivation:{hasBeenActive:false}}}
+  t.after(()=>{delete globalThis.window})
+  const audio=await import('../engine/audio.js?early-tap')
+  const starting=audio.resume(true,true)
+  await new Promise(resolve=>setTimeout(resolve,0))
+  assert.equal(audio.audioRunning(),false)
+  audio.sound('clink')
+  assert.equal(played.length,1)
+  assert.equal(played[0].buffer.duration,.32)
+  verify(played[0])
+  await starting
+  assert.equal(played.length,2)
+  assert.equal(played[1].loop,true)
+  assert.equal(audio.audioRunning(),true)
 })

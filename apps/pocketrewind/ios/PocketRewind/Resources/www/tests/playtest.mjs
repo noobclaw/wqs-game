@@ -1,4 +1,5 @@
 // Install Playwright outside web/; NODE_PATH may point at its node_modules.
+import {tmpdir} from 'node:os'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
@@ -7,9 +8,18 @@ import {resolve,extname,sep,join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 
-const offline=process.argv.includes('--offline')
+const require=createRequire(import.meta.url)
+let offline=process.argv.includes('--offline')
+if(!offline){
+  try{require.resolve('playwright')}
+  catch(error){
+    if(error.code!=='MODULE_NOT_FOUND')throw error
+    offline=true
+    console.log('Using the bundled offline Chromium driver (Playwright unavailable)')
+  }
+}
 const root=fileURLToPath(new URL('../',import.meta.url))
-const parent=resolve(root,'../shared/test-results')
+const parent=join(tmpdir(),'pocketrewind-qa')
 await mkdir(parent,{recursive:true})
 const out=await mkdtemp(join(parent,'run-'))
 const video=process.argv.includes('--video'),cursor=process.argv.includes('--show-cursor')
@@ -32,7 +42,7 @@ try{
     const {launch}=await import('../../shared/offline_chromium.mjs')
     page=browser=await launch({root,mime,faults,viewport})
   }else{
-    const {chromium}=createRequire(import.meta.url)('playwright')
+    const {chromium}=require('playwright')
     await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok))
     browser=await chromium.launch()
     context=await browser.newContext({viewport,hasTouch:true,isMobile:true,deviceScaleFactor:1,
@@ -69,11 +79,43 @@ try{
     step=name
     await page.evaluate(async()=>{await Promise.all([...document.images].map(i=>i.decode()))
       await Promise.all([...document.querySelectorAll('.paper')].flatMap(el=>el.getAnimations().map(a=>a.finished)))})
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true)
+    assert.doesNotMatch(await page.locator('main').innerText(),/\$3\.99/)
     const file=join(out,name+'.png')
     await page.screenshot({path:file})
     execFileSync('python3',[resolve(root,'../shared/check_screen.py'),file])
     shots.push(name)
+  }
+  // Count distinct opaque colors after quantizing to 4 bits per component.
+  function uniqueColors(el){
+    const {width,height}=el
+    if(width<640||width*104!==height*320)return 0
+    const data=el.getContext('2d').getImageData(0,0,width,height).data
+    const palette=new Set()
+    for(let i=0;i<data.length;i+=28){
+      if(data[i+3]>240)palette.add((data[i]>>4)*256+(data[i+1]>>4)*16+(data[i+2]>>4))
+    }
+    return palette.size
+  }
+  async function checkMail(name){
+    await capture(name)
+    const colors=await page.locator('.vignette').evaluate(uniqueColors)
+    assert.ok(colors>=20,name+' uniqueColors '+colors)
+    console.log(name,'uniqueColors',colors)
+    for(const [width,height] of [[390,844],[375,667],[360,640]]){
+      await page.setViewportSize({width,height})
+      const metrics=await page.evaluate(()=>{
+        const doc=document.documentElement
+        const overflow=[...document.querySelectorAll('header,.paper,.vignette,.revival,.pair,button')].filter(el=>{
+          const b=el.getBoundingClientRect()
+          return b.left<-.5||b.right>innerWidth+.5||el.scrollWidth>el.clientWidth+1
+        }).map(el=>el.className)
+        return [doc.scrollWidth,doc.scrollHeight,overflow]
+      })
+      assert.deepEqual(metrics,[width,height,[]],name+' overflow at '+width+'x'+height)
+      if(width!==390)await capture(name+'-'+width)
+    }
+    await page.setViewportSize(viewport)
   }
   async function pixels(sel){
     return page.locator(sel).evaluate(el=>{
@@ -94,6 +136,13 @@ try{
     .map(r=>new URL(r.name).pathname).filter(path=>path.endsWith('.png')))].sort())
   const shelf=await page.evaluate(()=>[...document.querySelectorAll('.device')].map(b=>b.dataset.action.split(':')[1]))
   assert.deepEqual(startup,[...shelf,'walnut','mat','lock','emblem'].map(id=>'/assets/'+id+'.png').sort())
+  let bytes=0
+  for(const name of startup){
+    const data=await readFile(join(root,name))
+    bytes+=data.readUInt32BE(16)*data.readUInt32BE(20)*4
+  }
+  assert.ok(startup.length<=15&&bytes<=12*1024*1024)
+  console.log('Decoded shelf RGBA bytes',bytes)
   const playing=async()=>(await import('./engine/audio.js')).audioRunning()
   const autoplay=await page.evaluate(playing)
   await page.locator('.logo').tap() // no button or click sound to unlock the context
@@ -105,7 +154,7 @@ try{
   assert.match(await page.locator('.coach h2').innerText(),/POWER OK/)
   await tap('skip');await screen('letter')
   await check('.paper h2','Mira')
-  await capture('02-letter')
+  await checkMail('02-letter')
   await tap('begin');await screen('work')
   await tap('envelope');await screen('letter');await tap('begin')
   await check('.pill','1/4 TEST')
@@ -139,11 +188,12 @@ try{
   await check('.pill','4/4 REFIT')
   assert.ok(delta(snapped,await pixels('#bench'))>100)
   await tap('cover');await turnFour()
-  await page.waitForTimeout(460) // final screw settles before measuring the front
+  assert.equal(await page.locator('.scene[data-turning="screw"]').count(),1)
+  await page.waitForFunction(()=>!document.querySelector('.scene').hasAttribute('data-turning'))
   const closed=await pixels('#bench')
   await tap('power');await screen('postcard')
   assert.match(await page.locator('.paper p').innerText(),/both fists/)
-  await capture('04-postcard')
+  await checkMail('04-postcard')
   await tap('certificate');await screen('result')
   await check('.ok','POWER OK')
   assert.deepEqual(await page.locator('#card').evaluate(c=>[c.width,c.height]),[1080,1350])
@@ -170,6 +220,22 @@ try{
   await tap('book');await screen('book')
   assert.match(await page.locator('.paper p').innerText(),/both fists/)
   assert.equal(await page.locator('.seal:enabled').count(),1)
+  assert.ok(await page.locator('.book .vignette').evaluate(uniqueColors)>=20)
+  assert.deepEqual(await page.evaluate(async()=>{
+    const {paintVignette}=await import('./deviceRenderer.js')
+    const {devices}=await import('./engine/contracts.js')
+    const canvas=document.createElement('canvas'),bad=[]
+    for(const id of [...Object.keys(devices),'epilogue']){
+      for(const reply of [false,true]){
+        paintVignette(canvas,id,reply)
+        const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+        const colors=new Set()
+        for(let i=0;i<data.length;i+=64)if(data[i+3]>240)colors.add((data[i]>>4)*256+(data[i+1]>>4)*16+(data[i+2]>>4))
+        if(colors.size<20)bad.push([id,reply])
+      }
+    }
+    return bad
+  }),[])
   await tap('back');await tap('daily');await screen('paywall');await tap('back')
   async function teardown(device,n){
     await tap('device:'+device);await tap('job:'+device+'-'+n)
@@ -254,9 +320,11 @@ try{
   await tap('retry');await check('.error button','Erneut')
   await capture('10-paywall')
   await tap('back');await screen('shelf')
+  await tap('settings');await tap('reduced');await tap('back')
   await tap('device:cassette');await tap('job:cassette-1');await tap('begin')
   await tap('power')
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.scene')).pointerEvents!=='none')
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.scene')).pointerEvents),'auto')
+  assert.equal(await page.locator('[data-turning]').count(),0)
   await tap('tool:screwdriver');await tap('screw:0')
   await tap('settings');await tap('lang:en');await tap('back')
   await check('.pill','2/4 OPEN')
@@ -275,7 +343,7 @@ try{
     assert.ok(scene.x>=0&&scene.x+scene.width<=width)
     await tap('back')
   }
-  assert.equal(shots.length,10)
+  assert.equal(shots.length,14)
   assert.deepEqual(faults,[])
   console.log('Real input OK',shots,out)
 }catch(error){

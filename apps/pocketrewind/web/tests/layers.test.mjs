@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {contracts,devices} from '../engine/contracts.js'
 import {defaults} from '../engine/storage.js'
 import {act,start,pending} from '../engine/repairEngine.js'
-import {render,preload,ensureDeviceArt,targets,nearestPart,particles,paintGauge} from '../deviceRenderer.js'
+import {render,turnEnd,paintVignette,preload,ensureDeviceArt,targets,nearestPart,particles,paintGauge} from '../deviceRenderer.js'
 import {certificate} from '../engine/shareCard.js'
 import {messages} from '../engine/i18n.js'
 
@@ -18,6 +18,7 @@ function recorder(){
     return [a*x+c*y+e,b*x+d*y+f]
   }
   const ctx={
+    setLineDash(segments){numbers(...segments)},
     save(){stack.push(matrix)},restore(){assert.ok(stack.length);matrix=stack.pop()},
     translate(x,y){numbers(x,y);matrix=[...matrix.slice(0,4),...point(x,y)]},
     scale(x,y){
@@ -207,6 +208,14 @@ test('delayed, broken and evicted layers are skipped and onload requests a repai
   const renderer=await import('../deviceRenderer.js?delayed')
   renderer.preload(()=>repaints++)
   assert.equal(images.size,14)
+  const {readFile}=await import('node:fs/promises')
+  let rgba=0
+  for(const url of images.keys()){
+    const png=await readFile(new URL('../'+url,import.meta.url))
+    rgba+=png.readUInt32BE(16)*png.readUInt32BE(20)*4
+  }
+  console.log('preload',images.size,'PNGs',rgba,'decoded RGBA bytes')
+  assert.ok(images.size<=15&&rgba<=12*1024*1024)
   renderer.ensureDeviceArt('pager')
   assert.ok(images.has('assets/pager-bare.png'))
   assert.ok(!images.has('assets/clock-front.png'))
@@ -215,7 +224,7 @@ test('delayed, broken and evicted layers are skipped and onload requests a repai
   act(j,{type:'power'})
   const frame=()=>{
     const r=recorder()
-    renderer.render(r.ctx,j,1,{type:'power',time:.5},'','',true)
+    renderer.render(r.ctx,j,1,{type:'power',time:.5},'','',false)
     r.balanced()
     return r.images
   }
@@ -234,4 +243,71 @@ test('delayed, broken and evicted layers are skipped and onload requests a repai
   assert.deepEqual(frame(),[])
   front.onload()
   assert.equal(repaints,1)
+})
+
+test('both flips lift and foreshorten, torque precedes flight, reduced motion settles immediately',t=>{
+  globalThis.Image=class {complete=true;naturalWidth=100}
+  t.after(()=>{delete globalThis.Image})
+  preload();ensureDeviceArt('cassette')
+  const j=start({...defaults(),isPro:true},'cassette-1',true).job
+  const hit=(type,target)=>assert.deepEqual(act(j,{type,target,tool:'screwdriver'}),{ok:true})
+  const frame=(type,time,quiet=false,target=3)=>{
+    const r=recorder()
+    render(r.ctx,j,time,{type,time:0,target},'','',quiet)
+    r.balanced()
+    return r
+  }
+  const lid='assets/cassette-lid.png',front='assets/cassette.png'
+  const lifted=(r,name)=>{
+    const [[x,y],a,b]=r.bounds.get(name)
+    assert.equal(x,195)
+    assert.ok(y<249)
+    assert.ok(b[0]-a[0]>0&&b[0]-a[0]<230)
+  }
+  hit('power')
+  assert.equal(turnEnd(j,{type:'power'}),1.05)
+  lifted(frame('power',.8),'assets/cassette-front.png')
+  lifted(frame('power',.88),lid)
+  for(const r of [frame('power',.01,true),frame('power',1.06)])
+    assert.deepEqual(r.bounds.get(lid)[0],[195,282])
+  const mount=targets(j).at(-1).slice(2)
+  hit('screw',3)
+  const torque=frame('screw',.08)
+  assert.ok(torque.images.includes('assets/screwdriver.png'))
+  assert.deepEqual(torque.bounds.get('assets/screw.png')[0],mount)
+  const flight=frame('screw',.3)
+  assert.ok(!flight.images.includes('assets/screwdriver.png'))
+  assert.ok(flight.bounds.get('assets/screw.png')[0][1]<mount[1])
+  for(let i=0;i<3;i++)hit('screw',i)
+  hit('cover');hit('cover')
+  for(let i=0;i<4;i++)hit('screw',i)
+  assert.equal(turnEnd(j,{type:'screw'}),.85)
+  lifted(frame('screw',.6),lid)
+  lifted(frame('screw',.68),front)
+  for(const r of [frame('screw',.01,true),frame('screw',.86)])
+    assert.deepEqual(r.bounds.get(front)[0],[195,226])
+})
+
+test('the ten neighbors and epilogue have distinct, repeatable HiDPI scenes',()=>{
+  function paint(id,reply){
+    const r=recorder(),canvas={getContext:()=>r.ctx},colors=new Set()
+    const shapes=[]
+    r.ctx.ellipse=(...args)=>shapes.push(args)
+    const fill=r.ctx.fill
+    r.ctx.fill=()=>{colors.add(r.ctx.fillStyle);fill()}
+    paintVignette(canvas,id,reply)
+    r.balanced()
+    assert.deepEqual([canvas.width,canvas.height],[640,208])
+    assert.deepEqual(r.images,[])
+    assert.ok(colors.size>=5,id)
+    return JSON.stringify([r.arcs,shapes])
+  }
+  const illustrations=new Set()
+  for(const id of [...Object.keys(devices),'epilogue']){
+    paint(id,false)
+    const reply=paint(id,true)
+    assert.equal(paint(id,true),reply)
+    illustrations.add(reply)
+  }
+  assert.equal(illustrations.size,11)
 })
