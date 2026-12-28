@@ -1,9 +1,8 @@
 // Install Playwright outside web/; NODE_PATH may point at its node_modules.
-import {tmpdir} from 'node:os'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
-import {readFile,mkdir,mkdtemp,writeFile,stat} from 'node:fs/promises'
+import {readFile,mkdir,writeFile,stat} from 'node:fs/promises'
 import {resolve,extname,sep,join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -19,9 +18,8 @@ if(!offline){
   }
 }
 const root=fileURLToPath(new URL('../',import.meta.url))
-const parent=join(tmpdir(),'pocketrewind-qa')
-await mkdir(parent,{recursive:true})
-const out=await mkdtemp(join(parent,'run-'))
+const out=process.env.PLAYTEST_OUT||fileURLToPath(new URL('../../shared/test-results',import.meta.url))
+await mkdir(out,{recursive:true})
 const video=process.argv.includes('--video'),cursor=process.argv.includes('--show-cursor')
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png'}
 const server=createServer(async(req,res)=>{
