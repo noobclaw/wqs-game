@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><style>
+body{margin:0;background:repeating-conic-gradient(from 4deg at 50% 57%,#fff5bd55 0deg 10deg,transparent 10deg 20deg),radial-gradient(circle at 50% 56%,#fff7cc 15%,#ffbe64 58%,#ff7946);text-align:center;font:900 55px "PingFang SC",sans-serif;color:#392137;overflow:hidden}
+main{height:1440px;padding-top:66px;box-sizing:border-box;position:relative}
+b,strong{display:inline-block;border-radius:90px;padding:9px 52px 15px;background:#432239;color:#fff8d5;letter-spacing:10px;transform:rotate(-4deg)}
+h1{font-size:220px;letter-spacing:1px;margin:-12px 0;transform:rotate(-5deg);color:#f43830;-webkit-text-stroke:34px #fffdf3;paint-order:stroke fill;text-shadow:0 22px 0 #9a2e20,0 37px 18px #8b291c60}
+img{position:absolute;width:290px;left:-54px;top:510px;transform:rotate(-20deg)}
+img:nth-of-type(2){left:838px;top:755px;transform:rotate(20deg)}
+img:nth-of-type(3){width:173px;top:967px;left:55px}
+img:nth-of-type(4){width:178px;top:440px;left:838px}
+img:nth-of-type(5){width:732px;top:435px;left:170px;transform:rotate(8deg)}
+section{position:absolute;bottom:66px;left:0;width:100%;font-size:50px}
+strong{display:block;background:#ef4036;box-shadow:0 12px 0 #a6362a,0 0 0 10px ivory;color:white;margin:0 118px 45px;white-space:nowrap;font-size:68px;letter-spacing:4px;transform:rotate(-3deg)}
+i{position:absolute;height:44px;width:17px;border-radius:6px}
+</style>
+<main><b>亲子聚会</b><h1>派对猜词</h1>
+<img src="../design/badges/animals.png"><img src="../design/badges/food.png"><img src="../design/badges/star.png"><img src="../design/badges/star.png"><img src="../design/badges/masks.png">
+<section><strong>你来比划，我来猜！</strong>18 套卡包　·　2160 道趣题</section></main>
+<script>
+for(let i=0;i<36;i++){let a=i*2.4,x=520+Math.cos(a)*(430+i%5*25),y=774+Math.sin(a)*400;if(y<455||y>1060)continue;
+let t=document.createElement('i');t.style.cssText='left:'+x+'px;top:'+y+'px;transform:rotate('+i*32+'deg);background:'+['#ed4438','#18ae9a','#fffcf2','#7353cc'][i%4];document.querySelector("main").prepend(t)}
+</script>

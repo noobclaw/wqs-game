@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>派对猜词·亲子聚会</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="home" class="page">
+      <nav>
+        <button data-action="more">✦ 更多游戏</button
+        ><button class="ranking" data-action="rank" hidden>🏆 排行榜</button
+        ><button data-action="sound" id="sound">♫ 声音</button>
+      </nav>
+      <section class="hero">
+        <img src="./art/masks.webp" alt="" /><small>亲 子 聚 会</small>
+        <h1>派对猜词</h1>
+        <b>你来比划，我来猜！</b>
+      </section>
+      <div class="shareRow">
+        <button data-action="comment">💬 评论区晒战报</button
+        ><button data-action="note">✎ 发图文笔记</button>
+      </div>
+      <div class="bar">
+        <h2>选个卡包</h2>
+        <span>18 套 · 2160 题</span><button data-action="gift" id="gift">🎁 关注礼</button>
+      </div>
+      <button class="config" data-action="rules">
+        <span id="settings">经典比划 · 自动</span><b>玩法设置 ›</b>
+      </button>
+      <button id="challenge" hidden>接力挑战</button>
+      <div id="decks">正在洗牌…</div>
+      <div id="dock">
+        <div class="segments" id="times"></div>
+        <button class="primary" id="random">🎲 随机卡包开玩</button>
+      </div>
+    </main>
+    <section class="landscape-stage" id="stage" hidden>
+      <div id="safe">
+        <div id="prep">
+          <strong id="number">3</strong>横握手机举在额头，屏幕朝向队友<small id="hint"></small>
+        </div>
+        <div id="play" hidden>
+          <div id="zones">
+            <button id="skip">
+              <span>⏭<small>跳过</small></span></button
+            ><button id="right">
+              <span>✓<small>答对</small></span>
+            </button>
+          </div>
+          <div id="hud">
+            <span id="category"></span><b id="timer"></b><b id="correct"></b><b id="fire" hidden></b
+            ><button id="pause">Ⅱ 暂停</button><button id="finish">结束</button>
+          </div>
+          <div id="clue">
+            <strong id="word"></strong>
+            <div id="forbidden" hidden><b></b><b></b></div>
+          </div>
+          <div id="control"></div>
+        </div>
+        <div id="hold" hidden>
+          <h2>休息一下</h2>
+          <button class="primary" id="resume">继续猜词</button><button id="leave">结束本局</button>
+        </div>
+      </div>
+      <div id="flash"></div>
+    </section>
+    <main id="result" class="page" hidden>
+      <div class="bar">
+        <h2>派对战报</h2>
+        <button data-action="home">换个卡包</button>
+      </div>
+      <section class="score">
+        <img id="winner" alt="" />
+        <div><b id="title"></b><strong id="points"></strong><span id="record"></span></div>
+      </section>
+      <div id="stats"></div>
+      <div id="remark"></div>
+      <div class="shareRow">
+        <button data-action="comment">💬 评论区晒战报</button
+        ><button data-action="note">✎ 发图文笔记</button>
+      </div>
+      <div class="bar">
+        <h2>本局词单</h2>
+        <button data-action="poster">查看战报卡 ›</button>
+      </div>
+      <div id="history"></div>
+      <div id="extra">
+        <button data-action="gift">🎁 主页福利</button
+        ><button class="ranking" data-action="rank" hidden>🏆 排行榜</button
+        ><button id="tip" hidden>♡ 赞赏作者</button>
+      </div>
+      <footer>
+        <button class="primary" id="again">再来一局</button
+        ><small>作者主页还有更多免下载小游戏，点右上角可关注追更</small>
+      </footer>
+    </main>
+    <div id="shade" hidden>
+      <article role="dialog" aria-modal="true">
+        <button id="close" aria-label="关闭">×</button>
+        <section id="rules" hidden>
+          <h2>玩法设置</h2>
+          <p>横握手机放在额头，队友看词表演，你来猜。猜对加 1 分，跳过中断连击，连对 3 题点燃火焰！</p>
+          <h3>玩法模式</h3>
+          <div class="segments" id="modes"></div>
+          <p id="modeHelp"></p>
+          <h3>操控方式</h3>
+          <div class="segments" id="controls"></div>
+          <p>点头答对，抬头跳过，每次回正再做动作。随时可点左侧跳过、右侧答对。</p>
+          <h3>每局时长</h3>
+          <div class="segments" id="durations"></div>
+          <p>亲子无限不倒计时，点结束就能看战报。</p>
+          <div id="custom" hidden>
+            <label
+              >自定义热词 · 经典模式首题<input maxlength="10" placeholder="写下你们的专属梗" id="hot"
+            /></label>
+          </div>
+          <button class="primary" data-action="close">选好了</button>
+        </section>
+        <section id="audio" hidden>
+          <h2>声音与反馈</h2>
+          <div id="prefs"></div>
+        </section>
+        <section id="rank" hidden>
+          <h2>🏆 派对排行榜</h2>
+          <div class="segments" id="periods"></div>
+          <p id="mine"></p>
+          <div id="rows"></div>
+          <button id="retry" hidden>重新加载</button>
+        </section>
+        <section id="poster" hidden>
+          <h2>我的战报卡</h2>
+          <canvas width="1080" height="1440"></canvas>
+          <div class="shareRow">
+            <button data-action="comment">评论区晒战报</button
+            ><button data-action="note">发图文笔记</button>
+          </div>
+          <button id="friend" hidden>分享好友</button>
+        </section>
+        <section id="more" hidden>
+          <h2>更多免下载小游戏</h2>
+          <div class="family">
+            <img src="./art/masks.webp" alt="" />
+            <div>派对猜词 · 亲子聚会<small>当前在玩</small></div>
+          </div>
+          <div class="family">
+            🦎
+            <div>超级变色龙躲猫猫<small>变色藏身，和猎手斗智斗勇</small></div>
+          </div>
+          <div class="family">
+            🌱
+            <div>暴走割草机<small>转动刀片，割草解压</small></div>
+          </div>
+          <div class="family">
+            🧸
+            <div>收纳日子<small>整理小物，布置温暖房间</small></div>
+          </div>
+          <button class="primary" data-action="gift">去主页看更多</button>
+        </section>
+        <section id="follow" hidden>
+          <h2>点右上角 ··· 就能关注</h2>
+          <p>进入作者主页看更多游戏，领取福利码</p>
+          <div id="benefits">
+            <div>
+              🎉<small>新作首发<br />抢先玩</small>
+            </div>
+            <div>
+              🎫<small>主页不定时放<br />福利兑换码</small>
+            </div>
+            <div>
+              🎁 关注就送<small>派对彩带金冠特效<br />+ 自定义热词位</small>
+            </div>
+          </div>
+          <button class="primary" id="claim">我已点右上角关注 · 领见面礼</button
+          ><small>单号限领 1 次 · 不影响免费游玩</small>
+          <div id="links">
+            <button id="showCode">输入主页兑换码</button><button data-action="close">稍后关注</button>
+          </div>
+          <form hidden>
+            <input
+              type="password"
+              autocomplete="off"
+              placeholder="输入作者主页获取的兑换码"
+              maxlength="32"
+            /><button>兑换</button>
+          </form>
+          <p id="reward"></p>
+        </section>
+      </article>
+      <div id="guide" hidden>
+        <svg width="100%" height="100%">
+          <path />
+          <path />
+          <path /></svg
+        ><i></i>
+      </div>
+    </div>
+    <div id="particles"></div>
+    <div id="toast" role="status" hidden></div>
+    <audio playsinline loop preload="auto" src="./audio/bgm_party.mp3"></audio>
+    <script src="./decks.js"></script>
+    <script src="./host.js"></script>
+    <script src="./game.js"></script>
+    <script src="./social.js"></script>
+  </body>
+</html>
