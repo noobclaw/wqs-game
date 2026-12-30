@@ -1,0 +1,824 @@
+import {world,slide,blocked} from '../core/map.js'
+import {grid,packs,safes,container,auto,secure} from '../core/inventory.js'
+import {appraiseTime,items} from '../core/items.js'
+import {guns,tacticalGuns,armor,effectiveGun,dist,angle,damage,blast,detonate,mount} from '../core/combat.js'
+import {helmets,rigStats,maxArmor,skillCooldown} from '../core/equipment.js'
+import {advance,pull,newExit} from '../core/extraction.js'
+import {buffs} from '../core/hideout.js'
+import {questReady} from '../core/quests.js'
+import {settle,clearSector,openPoint} from '../core/save.js'
+import {squad,alert,think} from './ai.js'
+import {operators} from '../core/operators.js'
+import {travel} from './ballistics.js'
+import {ray,clear} from './vision.js'
+const inside=(b,p)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
+const random=()=>Math.random()*2-1
+const load=(id,save)=>{
+ const stats=effectiveGun(id,save.mods)
+ return {ammo:stats.mag,reserve:Math.round(stats.mag*5*(1+rigStats(save).reserve/100)),stats}
+}
+const direction=a=>({x:Math.cos(a),y:Math.sin(a)})
+const treatments={
+ medbox:{duration:1.8,amount:100,zh:items.medbox.zh,en:items.medbox.en},
+ med:{duration:1.5,amount:50,zh:'医疗包',en:'Medkit'},
+ shot:{duration:1.15,amount:55,zh:items.shot.zh,en:items.shot.en},
+ aid:{duration:1.35,amount:30,zh:items.aid.zh,en:items.aid.en}
+}
+export class Raid{
+ constructor(save,sound){
+  this.operator=operators[save.op]
+  this.buffs=buffs(save)
+  this.shield=this.empCooldown=0
+  if(save.chip==='greed')this.buffs.appraiseMul*=1.4
+  if(save.op===2)this.buffs.appraiseMul*=1.25
+  if(save.op===4)this.buffs.healMul*=.65
+  this.raidFragBonus=save.op===3?1:0
+  this.fireZones=[];this.beacons=[];this.strikes=[]
+  this.cloak=this.overdrive=this.overheal=this.bulletTime=this.ultCool=this.brace=this.rush=0
+  this.holstered=false
+  this.bleed=0
+  this.stormState='clear'
+  this.sheltered=false
+  this.airdrop=null
+  this.corpse=null
+  this.save=save
+  this.sound=sound
+  this.map=world(save.map,{lootBonus:save.chip==='greed'?.18:0})
+  if(save.corpse?.map===this.map.id){
+   const {gun,sidearm,level,ap,items,x,y}=save.corpse
+   // Twelve 2x2 items must fit even when the current backpack is smaller.
+   const g=grid(8,6)
+   g.list=items.map((id,i)=>({id,known:true,x:i%4*2,y:Math.floor(i/4)*2}))
+   this.corpse={type:'corpse',...openPoint(this.map,x,y),g,opened:false,corpseGear:{gun,sidearm,level,ap}}
+   this.map.boxes.push(this.corpse)
+  }
+  this.enemies=squad(this.map)
+  this.p={...this.map.spawn,a:0,hp:this.buffs.maxHp,level:save.level,armor:save.ap,team:0}
+  this.gun=save.gun
+  this.weapons={[save.gun]:load(save.gun,save),[save.sidearm]:load(save.sidearm,save)}
+  this.stimTime=0
+  this.pack=grid(...packs[save.pack])
+  this.safe=grid(...safes[save.safe])
+  this.ex=newExit()
+  this.keys=new Set()
+  this.frame=0
+  this.combatUntil=0
+  this.bullets=[];this.mx=this.my=this.stride=this.ads=0;this.fx=[];this.marks=[];this.smoke=[]
+  for(const k of ['clock','shake','freeze','slow','cool','skill','buff','dash','roll','heal','reload','recoil','hit','kills','hurt','noticeTime','beat','siren','gold','step'])this[k]=0
+  this.stamina=this.buffs.maxStamina
+  this.guide=save.tutorial?1:0
+  this.aimDistance=230
+  this.nearby()
+ }
+ get maxArmor(){return maxArmor(this.save,this.p.level)}
+ get mag(){return this.weapons[this.gun]}
+ get stats(){return this.mag?.stats??effectiveGun(this.gun,this.save.mods)}
+ get adsZoom(){return 1+this.ads*((this.stats.cls==='dmr'?1.26:1.111)*(this.stats.zoom??1)-1)}
+ get sightScale(){return this.save.op===0?1+.15*this.ads:1}
+ get cameraZoom(){return this.adsZoom*this.sightScale}
+ get zone(){return this.map.exits.find(e=>dist(e,this.p)<96)}
+ get confirmDrop(){return this.zone?.id==='C'&&!this.ex.dropped&&!this.near?.corpseGear}
+ get overlay(){return !!(this.loot||this.fullMap)}
+ nearby(){
+  const list=[...this.map.boxes,this.map.lever].filter(o=>dist(o,this.p)<94&&clear(this,this.p,o,false))
+  const priority=b=>b.corpseGear?-1:b.opened&&!b.g.list.length?1:0
+  this.near=list.sort((a,b)=>priority(a)-priority(b)||dist(a,this.p)-dist(b,this.p))[0]
+ }
+ notice(zh,en){this.message=[zh,en];this.noticeTime=2.25}
+ reject(zh,en,double=false){
+  this.notice(zh,en)
+  this.sound.tone(double?195:370,.09,.085,double?120:260)
+  if(double)this.sound.tone(165,.12,.09,105,.13)
+ }
+ medCount(){return this.stockCount('med')}
+ stockCount(id){
+  let count=this.save[id]+(id==='frag'?this.raidFragBonus:0)
+  for(const bin of [this.pack,this.safe])for(const i of bin.list)
+   if(id==='med'?Object.hasOwn(treatments,i.id):id===i.id)count++
+  return count
+ }
+ startHeal(){
+  if(this.heal)return
+  if(this.p.hp>=this.buffs.maxHp&&!this.bleed)return this.reject('生命值已满','Health full')
+  let item=this.pack.list.find(i=>i.id==='medbox')||this.safe.list.find(i=>i.id==='medbox')
+  if(!item&&!this.save.med){
+   for(const id of ['shot','aid']){
+    item=this.pack.list.find(i=>i.id===id)||this.safe.list.find(i=>i.id===id)
+    if(item)break
+   }
+   if(!item)return this.reject('没有医疗物资 · 搜箱取绷带/医疗针或黑市购买','No medical supplies · Loot bandage/syringe or buy in market',true)
+  }
+  this.treatment={...treatments[item?.id??'med'],item}
+  this.bleed=0
+  this.treatment.duration*=this.buffs.healMul
+  this.heal=this.treatment.duration
+  this.reload=0
+  this.sound.tone(620,.2,.12,920)
+ }
+ cancelHeal(){
+  if(!this.heal)return
+  this.heal=0;this.treatment=null
+  this.notice('治疗已中断','Heal cancelled')
+  this.noticeTime=1.2
+ }
+ updateHeal(dt){
+  if(this.tap)return this.cancelHeal()
+  const {item,amount}=this.treatment
+  // The live inventory can move the reserved item or even discard the pack.
+  const bin=item&&[this.pack,this.safe].find(g=>g.list.includes(item))
+  if(item ? !bin : !this.save.med)return this.cancelHeal()
+  this.heal-=dt
+  if(this.heal>1e-9)return
+  this.heal=0;this.treatment=null
+  if(item)bin.list.splice(bin.list.indexOf(item),1)
+  else this.save.med--
+  const p=this.p
+  this.bleed=0
+  p.hp=Math.min(this.buffs.maxHp,p.hp+amount)
+  this.effect('number',p,.95,{height:2.12,str:'+'+amount+' HP',color:'#52ffab',big:true,vx:0,row:0})
+  this.effect('healBurst',p,.56)
+  this.sound.inject()
+ }
+ musicIntensity(){
+  if(this.ex.id||this.enemies.some(u=>u.hp&&(u.target===this.p||u.type==='boss'&&dist(this.p,u)<560)))
+   this.combatUntil=this.clock+5
+  return this.clock<this.combatUntil?2:1
+ }
+ release(){this.keys.clear();this.aiming=this.firing=this.tap=false}
+ close(){this.loot=null;this.fullMap=false;this.release()}
+ open(box){
+  this.release()
+  this.loot=box||{g:grid(5,4),empty:true}
+  if(box?.corpseGear)this.recover(box)
+  if(box)box.opened=true
+  this.sound.play('clipload1',.35,1.45)
+ }
+ recover(box){
+  const s=this.save,gear=box.corpseGear
+  for(const slot of ['gun','sidearm']){
+   const id=gear[slot]
+   if(guns[id].price<=guns[s[slot]].price)continue
+   const active=this.gun===s[slot]
+   s[slot]=id
+   this.weapons[id]=load(id,s)
+   if(active){this.gun=id;this.reload=this.pump=0}
+  }
+  if((this.temporaryArmor&&gear.level)||gear.level>this.p.level||gear.level===this.p.level&&gear.ap>this.p.armor){
+   this.temporaryArmor=false
+   this.p.level=s.level=gear.level
+   this.p.armor=s.ap=gear.ap
+  }
+  s.corpse=box.corpseGear=null
+  this.notice('☠ 已夺回上局装备与遗体背包！','☠ Remains recovered · Better gear equipped!')
+  this.sound.gold()
+ }
+ consume(id){
+  if(id==='frag'&&this.raidFragBonus){this.raidFragBonus--;return true}
+  if(this.save[id]>0){this.save[id]--;return true}
+  for(const bin of [this.pack,this.safe]){
+   const i=bin.list.findIndex(item=>item.id===id)
+   if(i>=0){bin.list.splice(i,1);return true}
+  }
+  this.reject('补给不足 · 请在黑市购买','Out of supplies · Visit market')
+  return false
+ }
+ key(k){
+  if(this.result)return
+  const p=this.p,s=this.save
+  if(this.overlay){
+   if(['Escape','Tab','KeyF','KeyM','KeyW','KeyA','KeyS','KeyD'].includes(k))this.close()
+   if(!['KeyW','KeyA','KeyS','KeyD'].includes(k))return
+  }
+  if(k==='Digit3'||k==='Numpad3')return this.startHeal()
+  if(k==='KeyC'){
+   this.holstered=!this.holstered
+   if(this.holstered)this.notice('收枪疾跑 +18% 移速','Holstered +18% speed')
+   else this.notice('武器就绪','Weapon ready')
+   return
+  }
+  if(['KeyR','Digit1','Digit2','Numpad1','Numpad2'].includes(k))this.holstered=false
+  this.keys.add(k)
+  if(k==='Tab')this.open()
+  if(k==='KeyM'){this.release();this.fullMap=true}
+  if(k==='KeyF'){
+   if(this.confirmDrop){
+    this.pack=grid(0,0);advance(this.ex,'C',0,true,this.map.exits)
+    this.sound.play('clipload1')
+   }else if(this.near===this.map.lever){
+    pull(this.ex);this.sound.alarm();this.notice(this.map.exits[1].zh+'已通电 · 50 秒',this.map.exits[1].en+' active · 50 seconds')
+   }else if(this.near){
+    const box=this.near
+    if(box.type==='safe'&&!box.opened&&s.keycard&&auto(null,box.g,{id:'chip',known:false})){
+     s.keycard--
+     this.notice('红卡已消耗 · 额外核心芯片','Keycard spent · Bonus sector chip')
+    }
+    this.open(box)
+   }
+  }
+  if(k==='Space'){
+   if(this.roll)return this.reject('闪避冷却中','Dash on cooldown')
+   if(this.stamina<18)return this.reject('体力不足','Not enough stamina')
+   if(!this.overdrive)this.stamina-=18
+   this.roll=1.35*(s.chip==='runner'?.65:1);this.dash=.23
+   this.dir=this.vector()||direction(p.a)
+   this.ghosts=3;this.sparks(p,12,'#efe2bd',Math.atan2(-this.dir.y,-this.dir.x),.62)
+   this.sound.tone(116,.15,.45,32)
+  }
+  if(k==='KeyQ')return this.tactical()
+  if(k==='KeyV')return this.ultimate()
+  if(k==='Digit4'||k==='Numpad4'){
+   if(this.stimTime)return this.reject('肾上腺素生效中','Stim already active')
+   if(!this.consume('stim'))return
+   this.stimTime=8;this.stamina=this.buffs.maxStamina;this.tired=false
+   this.sound.inject();this.notice('肾上腺素 · 移速 +20% · 8s','Stim · Speed +20% · 8s')
+  }
+  if(k==='Digit5'||k==='Numpad5'){
+   if(p.armor>=this.maxArmor)return this.reject('无可修复护甲','No damaged armor')
+   if(!this.consume('plate'))return
+   p.armor=Math.min(this.maxArmor,p.armor+90)
+   this.sound.play('clipload2');this.notice('护甲已修复','Armor repaired')
+  }
+  if(k==='KeyE'||k==='KeyG'){
+   const frag=k==='KeyG'
+   if(frag&&!this.consume('frag'))return
+   if(!frag&&s.smoke<=0)return this.reject('没有烟雾弹 · 请在黑市购买','No smoke grenades · Buy in market')
+   const {x,y}=direction(p.a)
+   let d=Math.min(360,this.aimDistance)
+   for(const b of this.map.blocks)if(b.solid)d=Math.min(d,ray(p,x,y,b)-5)
+   if(!frag)s.smoke--
+   d=Math.max(0,d)
+   this.effect('grenade',p,.42,{dx:x*d,dy:y*d,frag})
+   this.sound.play('singlebullet1')
+  }
+  if(k==='KeyR'){
+   if(this.heal)return this.reject('治疗时无法换弹','Cannot reload while healing')
+   if(this.reload)return this.reject('已在换弹','Reload already started')
+   if(this.mag.ammo>=this.stats.mag)return this.reject('弹匣已满','Magazine full')
+   if(!this.mag.reserve)return this.reject('没有备用弹药','No reserve ammo')
+   this.pump=0
+   this.empty=!this.mag.ammo;this.inserted=false
+   this.reload=this.reloadTime=this.stats.reload*(1-rigStats(s).reload/100)*(this.empty?1:.78)*(this.overdrive?.6:1);this.sound.play('clipload1')
+  }
+  if(k==='Digit1'||k==='Digit2'||k==='Numpad1'||k==='Numpad2'){
+   this.cancelHeal()
+   const id=k.endsWith('1')?s.gun:s.sidearm
+   if(id!==this.gun){this.pump=0;this.reload=0;this.gun=id;this.recoil=0;this.coolShot=.22/(1+(rigStats(s).swap??0)/100);this.sound.play('singlebullet1')}
+  }
+ }
+ targetPoint(range){
+  const p=this.p,aim=this.aimPoint
+  const a=aim?angle(p,aim):p.a,d=Math.min(range,aim?dist(p,aim):this.aimDistance)
+  return {x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d}
+ }
+ tactical(){
+  if(this.cool)return this.reject('技能冷却中 · '+Math.ceil(this.cool)+'s','Skill on cooldown · '+Math.ceil(this.cool)+'s')
+  const p=this.p,op=this.operator
+  this.used=true;this.cool=skillCooldown(this.save,op.q.cd)
+  if(op.id==='viper')return this.emp()
+  this.sound.tone(op.id==='bastion'?220:1250,.55,.2,115)
+  switch(op.id){
+   case 'hawk':
+    this.buff=6
+    this.effect('pulse',p,.97)
+    for(const u of this.enemies)if(u.hp&&dist(p,u)<=580)u.marked=u.markedUntil=u.reveal=this.clock+6
+    for(const b of this.map.boxes)if(dist(p,b)<=580)b.reveal=this.clock+6
+    break
+   case 'bastion':this.buff=5;break
+   case 'medic':
+    this.beacons.push({x:p.x,y:p.y,t:7,radius:135,insideTime:0})
+    this.bleed=0
+    break
+   default:{
+    const point=this.targetPoint(380),payload=op.id==='pyro'?'thermite':'flashbang'
+    this.effect('grenade',p,.42,{dx:point.x-p.x,dy:point.y-p.y,payload})
+    this.sound.play('singlebullet1')
+   }
+  }
+ }
+ ultimate(){
+  if(this.ultCool){
+   const left=Math.ceil(this.ultCool)+'s'
+   return this.reject('终极技能冷却中 · '+left,'Ultimate on cooldown · '+left)
+  }
+  const p=this.p,op=this.operator
+  this.ultCool=skillCooldown(this.save,op.v.cd)
+  this.sound.tone(248,.48,.25,1040)
+  switch(op.id){
+   case 'hawk':
+    this.scheduleStrike(this.targetPoint(520),1.1,true)
+    break
+   case 'bastion':
+    if(!p.level){p.level=2;this.temporaryArmor=true}
+    p.armor=Math.min(this.maxArmor,p.armor+60)
+    this.mag.ammo=this.stats.mag;this.reload=this.pump=0
+    this.effect('fortress',p,.65)
+    for(const u of this.enemies)if(u.hp&&dist(p,u)<=260){
+     const a=angle(p,u)
+     this.strike(u,45,a,p)
+     u.stun=2.2;u.vx=u.vy=0
+     for(let i=0;i<12;i++)slide(this.map,u,Math.cos(a)*6,Math.sin(a)*6)
+    }
+    break
+   case 'viper':
+    this.cloak=6
+    for(const u of this.enemies)if(u.target===p){
+     u.target=u.heard=u.goal=null;u.focus=u.think=u.burst=0;u.path=[]
+    }
+    break
+   case 'pyro':{
+    const center=this.targetPoint(520)
+    // The center shell and four overlapping quadrants fit a 240px circle.
+    this.scheduleStrike(center,.45)
+    for(let i=0;i<4;i++){
+     const a=i*Math.PI/2+Math.PI/4
+     this.scheduleStrike({x:center.x+110*Math.cos(a),y:center.y+110*Math.sin(a)},.45+(i+1)*.3875)
+    }
+    break
+   }
+   case 'medic':
+    this.cancelHeal();p.hp=this.buffs.maxHp;this.overheal=40;this.overdrive=10
+    this.stamina=this.buffs.maxStamina;this.tired=false
+    if(this.reload){this.reload*=.6;this.reloadTime*=.6}
+    this.effect('healBurst',p,.65)
+    break
+   case 'reaper':this.slow=0;this.bulletTime=6;break
+  }
+ }
+ scheduleStrike(point,delay,orbital=false){
+  const strike={...point,orbital,t:delay,radius:orbital?210:130}
+  this.strikes.push(strike)
+  this.warnStrike(strike)
+ }
+ warnStrike(b){
+  if(b.warned||b.t>(b.orbital?1.1:.45)+1e-9)return
+  b.warned=true
+  this.effect(b.orbital?'orbitalWarn':'mortarWarn',b,b.t,{radius:b.radius})
+  this.sound.tone(900,.29,.09,280)
+ }
+ ignite(point,radius){
+  for(const b of this.map.barrels)if(!b.dead&&dist(b,point)<=radius)this.explode(b,this.p)
+ }
+ impact(b){
+  this.effect(b.orbital?'orbitalHit':'mortar',b,b.orbital?1.18:.76,{radius:b.radius})
+  this.punch(b.orbital?21:12,angle(this.p,b))
+  this.sound.play('cannon_03',.82,b.orbital?.7:1)
+  this.marks.push({x:b.x,y:b.y,type:'scorch'})
+  alert(this,b,740)
+  for(const u of this.enemies)if(u.hp&&dist(u,b)<=b.radius)
+   this.strike(u,b.orbital?220:Math.round(145*1.3),angle(b,u),this.p,b.orbital?.55:0)
+  this.ignite(b,b.radius)
+ }
+ land(point,f){
+  if(f.frag)return this.explode(point,this.p)
+  if(!f.payload)return this.cloud(point)
+  this.sound.play('bang_08',.65,f.payload==='flashbang'?1.6:.8)
+  if(f.payload==='thermite'){
+   this.fireZones.push({...point,t:6,radius:115,ticks:0})
+   this.ignite(point,115)
+   return
+  }
+  this.effect('flashbang',point,.55)
+  for(const u of this.enemies)if(u.hp&&dist(u,point)<=220){
+   u.stun=4;u.vx=u.vy=0;u.exposedUntil=this.clock+5
+  }
+ }
+ updateAbilities(dt){
+  const p=this.p
+  for(const b of this.strikes){
+   b.t-=dt
+   if(b.t<=1e-9)this.impact(b)
+   else this.warnStrike(b)
+  }
+  if(this.strikes.length)this.strikes=this.strikes.filter(b=>b.t>1e-9)
+  for(const z of this.fireZones){
+   z.t-=dt
+   // Quarter-second ticks avoid applying armor rounding once per frame.
+   while(z.ticks<24&&(6-z.t)*4+1e-8>=z.ticks+1){
+    const total=n=>Math.round(n*28*1.3/4)
+    const raw=total(z.ticks+1)-total(z.ticks)
+    z.ticks++
+    for(const u of this.enemies)if(u.hp&&dist(u,z)<=z.radius){
+     u.armor=Math.max(0,u.armor-2)
+     this.strike(u,raw,angle(z,u),p)
+    }
+    this.ignite(z,z.radius)
+   }
+  }
+  if(this.fireZones.length)this.fireZones=this.fireZones.filter(z=>z.t>1e-9)
+  for(const b of this.beacons){
+   if(dist(b,p)<=b.radius){
+    // Carry partial ticks on the beacon, keeping HP/AP integral on hit and save.
+    const before=b.insideTime
+    b.insideTime+=Math.min(b.t,dt)
+    const gain=rate=>Math.floor(b.insideTime*rate+1e-8)-Math.floor(before*rate+1e-8)
+    p.hp=Math.min(this.buffs.maxHp,p.hp+gain(14))
+    p.armor=Math.min(this.maxArmor,p.armor+gain(8))
+    this.bleed=0
+   }
+   b.t-=dt
+  }
+  if(this.beacons.length)this.beacons=this.beacons.filter(b=>b.t>1e-9)
+ }
+ emp(){
+  this.sound.emp?.()
+  this.effect('emp',this.p,.85)
+  for(const b of this.map.boxes)
+   if(['safe','weapon','airdrop'].includes(b.type)&&dist(this.p,b)<=520)b.reveal=this.clock+6
+  for(const u of this.enemies){
+   const d=dist(this.p,u)
+   if(!u.hp||d>520)continue
+   u.reveal=this.clock+6
+   if(d>480)continue
+   u.stun=3.5
+   u.vx=u.vy=0
+   const loss=Math.ceil(u.armor*.5)
+   if(!loss)continue
+   u.armor-=loss
+   this.effect('number',u,.95,{height:2.1,str:'-'+loss+' EMP',color:'#99dcff',row:1,vx:0,big:true})
+   if(!u.armor)this.effect('shatter',u,.44)
+  }
+ }
+ vector(){
+  const k=this.keys,x=+k.has('KeyD')-k.has('KeyA'),y=+k.has('KeyS')-k.has('KeyW')
+  return (x||y)?direction(Math.atan2(y,x)):null
+ }
+ effect(type,p,t,extra={}){
+  if(this.spatialEffects&&(type==='ring'||type==='dust'))return
+  this.fx.push({type,x:p.x,y:p.y,t,max:t,...extra})
+ }
+ cloud(p){
+  this.smoke.push({x:p.x,y:p.y,t:9,radius:28})
+  this.sound.play('bang_08',.32,.76)
+ }
+ sparks(p,n,color='#ffc163',dir=null,scale=1){
+  if(this.spatialEffects)return
+  for(let i=0;i<n;i++){
+   const a=dir===null?random()*Math.PI:dir+random()*1.45,s=(22+Math.random()*73)*scale
+   this.effect('spark',p,.16+Math.random()*.3,{vx:Math.cos(a)*s,vy:Math.sin(a)*s,color})
+  }
+ }
+ punch(amount,bearing=this.p.a){
+  if(amount>=this.shake){this.shake=amount;this.kickAngle=bearing}
+ }
+ absorbOverheal(raw){
+  const absorbed=Math.min(this.overheal,raw)
+  this.overheal-=absorbed
+  return raw-absorbed
+ }
+ reactiveEMP(){
+  this.empCooldown=25
+  this.shield=2.5
+  this.effect('emp',this.p,.6,{radius:220})
+  this.sound.tone(820,.32,.2,60)
+  for(const u of this.enemies)if(u.hp&&dist(this.p,u)<=220){
+   const a=angle(this.p,u)
+   this.strike(u,60,a,this.p)
+   if(!u.hp)continue
+   u.stun=Math.max(u.stun||0,2.5)
+   u.vx=u.vy=0
+   for(let i=0;i<10;i++)slide(this.map,u,Math.cos(a)*5,Math.sin(a)*5)
+  }
+ }
+ strike(t,raw,a,source,pierce=0,crit=false){
+  if(!t.hp||t===this.p&&this.dash)return
+  const incoming=t===this.p,me=source===this.p,en=this.save.lang==='en'
+  if(incoming||me)this.combatUntil=this.clock+5
+  if(incoming&&this.buff&&this.save.op===1&&Math.cos(a-t.a)<0){
+   raw=Math.round(raw*.4)
+   const point={x:t.x-Math.cos(a)*36,y:t.y-Math.sin(a)*36}
+   this.sparks(point,18,'#59dfff',a+Math.PI)
+   this.effect('deflect',point,.12,{a:2*t.a-a+Math.PI})
+  }
+  if(!incoming&&t.markedUntil>this.clock+1e-9)raw=Math.round(raw*1.2)
+  if(incoming&&this.brace)raw=Math.round(raw*.75)
+  if(incoming&&crit&&this.save.helmet)raw=Math.round(raw*(100-helmets[this.save.helmet].crit)/100)
+  if(incoming&&this.shield)raw=Math.round(raw*.5)
+  if(incoming&&this.overheal)raw=this.absorbOverheal(raw)
+  // Helmet-only AP uses light armor mitigation until a vest is equipped.
+  const level=incoming&&!t.level&&this.save.helmet?1:t.level
+  const result=damage(t.hp,t.armor,level,raw,pierce)
+  const ap=t.armor-result.armor,hp=t.hp-result.hp
+  if(incoming&&this.save.op!==4&&this.map.stage>=2&&hp>=22&&!result.armor&&result.hp){
+   this.bleed=8;this.bleedTick=1
+  }
+  Object.assign(t,result,{flash:.082})
+  if(!incoming)Object.assign(t,{vx:Math.cos(a)*raw*2,vy:Math.sin(a)*raw*2})
+  const text=(str,color,row=0,big=false)=>this.effect('number',t,.82,{height:t.type==='boss'?2.2:1.88,str,color,row,big,vx:random()*54})
+  this.effect('ring',t,.24,{r:34,color:'#ffe7cb'})
+  this.sparks(t,7,'#ef5127',a,.65)
+  if(ap){
+   this.sparks(t,9,'#63dfff')
+   text('-'+ap+' AP','#60e6ff',1)
+  }
+  if(hp)text(crit?(en?'CRIT ':'暴击 ')+'-'+hp+'!':'-'+hp,crit?'#ffda49':'white',0,crit)
+  if(crit)this.sparks(t,15,'#ffcf35')
+  if(result.broken){
+   if(incoming&&this.save.chip==='juggernaut'&&!this.empCooldown)this.reactiveEMP()
+   if(incoming&&this.save.op===1){this.brace=3;this.effect('brace',t,.42)}
+   this.effect('shatter',t,.44)
+   this.effect('ring',t,.39,{r:71,color:'#3ef4ff'})
+   this.sparks(t,24,'#48eaff',null,1.2)
+   text(en?'CRACKED!':'破甲!','#60edff',2,true)
+   this.sound.play('bang_03',.45,1.8)
+   for(const f of [1500,2450,3920])this.sound.tone(f,.23,.09,f*.6)
+  }
+  if(incoming){this.hurt=.25;this.punch(4)}
+  if(me){
+   this.hit=.14;this.punch(t.hp?2:6)
+   this.sound.tone(t.hp?850:1270,.085,.12,260)
+  }
+  if(incoming||t.hp)return
+  if(me){
+   this.kills++;this.confirm=.34
+   if(this.save.chip==='vampire'&&this.p.hp){
+    this.p.hp=Math.min(this.buffs.maxHp,this.p.hp+14)
+    this.p.armor=Math.min(this.maxArmor,this.p.armor+15)
+   }
+   if(this.save.op===5){
+    this.mag.ammo=Math.min(this.stats.mag,this.mag.ammo+Math.ceil(this.stats.mag*.35))
+    this.stamina=Math.min(this.buffs.maxStamina,this.stamina+30);this.tired=false;this.rush=2.5
+   }
+   this.effect('ring',t,.52,{r:90,color:'#ffe281'})
+   text(en?'ELIMINATED':'击杀 +1','#ffdc81',3,true)
+   if(t.type==='boss')this.boss=true
+  }
+  const box=container(t.type,t.x,t.y,this.map.tierBoost)
+  for(const i of t.scavenged)auto(null,box.g,{...i,known:true})
+  this.map.boxes.push(box)
+  if(t.type==='boss'){
+   this.punch(14);this.slow=this.bulletTime?0:.28;this.sound.gold()
+   const [zh,en]=this.map.bossName
+   this.notice(zh+'已倒下 · 搜索金色战利品',en+' down · Secure legendary loot')
+  }
+ }
+ explode(b,source){
+  const pyro=source===this.p&&this.save.op===3
+  let count=0
+  detonate(this.map.barrels,b,c=>{
+   if(++count>1&&!this.bulletTime)this.slow=.28
+   this.effect('boom',c,1.4);this.punch(15,angle(this.p,c))
+   this.marks.push({...c,type:'scorch'})
+   this.sound.play('cannon_03',.7,.9+random()*.14);this.sound.tone(110,.46,.65,26)
+   this.sparks(c,35,'#ff9226',null,2.4);alert(this,c,690)
+   for(const t of [this.p,...this.enemies]){
+    if(pyro&&t===this.p)continue
+    const raw=Math.round(blast(dist(c,t))*(pyro?1.3:1))
+    if(raw&&clear(this,c,t,false))this.strike(t,raw,angle(c,t),source)
+   }
+  })
+ }
+ eject(u,id){
+  this.effect('shell',mount(u,id).port,.48,{id,a:u.a+2.05+random()*.38,hull:guns[id].cls==='shotgun'})
+ }
+ travel(b,step){return travel(this,b,step)}
+ fire(u,id,a,error=0){
+  const me=u===this.p,w=me?this.weapons[id]?.stats??effectiveGun(id,this.save.mods):guns[id],n=w.pellets||1
+  const ambush=me&&this.cloak>0,deadeye=me&&this.bulletTime>0
+  const hawk=me&&this.save.op===0&&this.gun===id&&w.cls==='dmr'
+  if(ambush){
+   this.cloak=0
+   this.effect('ambush',u,.52)
+   this.effect('number',u,.86,{height:2,str:this.save.lang==='en'?'AMBUSH CRIT':'暗杀暴击',color:'#ffdb79',big:true,row:0,vx:0})
+  }
+  if(me)this.holstered=false
+  if(me||u.target===this.p)this.combatUntil=this.clock+5
+  u.a=a
+  const {tip,reach}=mount(u,id)
+  const volume=me?1:Math.max(.025,.5-dist(u,this.p)/1600)
+  this.sound.shot(id,volume)
+  this.effect('flash',tip,.092,{id,a,spin:Math.random()*Math.PI*2,frame:this.frame,heavy:n>1||w.cls==='dmr'||id==='deagle'})
+  this.effect('wisp',tip,.52,{a})
+  if(n>1)this.effect('ring',tip,.21,{r:68,color:'#ffd393'})
+  if(id==='m870'&&me)this.pump=.68
+  else this.eject(u,id)
+  if(!me){
+   u.audible=this.clock+.95
+   if(!clear(this,this.p,u))this.effect('noise',u,.64)
+  }
+  alert(this,u,(w.silent?.4:1)*(me?(w.alertRadius??530)*(this.save.op===2?.7:1):370))
+  u.kick=w.kick
+  if(me){
+   this.recoil=Math.min(1,this.recoil+(w.cls==='smg'?.16:.29)*(w.recoilScale??1))
+   this.punch(w.kick*.85)
+  }
+  for(let i=0;i<n;i++){
+   // Preserve legacy single-projectile accuracy and the existing shotgun fan.
+   const spread=n>1?w.spread*((i+.5+random()*.33)/n*2-1):
+    !me?error:Object.hasOwn(tacticalGuns,id)&&w.spread?random()*w.spread:0
+   const b={x:u.x,y:u.y,id,source:u,stats:w,ambush,deadeye,hawk,left:w.range,a,dx:Math.cos(a),dy:Math.sin(a)}
+   if(!this.travel(b,reach))continue
+   b.a+=spread;b.dx=Math.cos(b.a);b.dy=Math.sin(b.a)
+   b.start=b.left
+   this.bullets.push(b)
+  }
+ }
+ finish(success){
+  if(this.result)return
+  this.close()
+  const s=this.save
+  this.result={success,kills:this.kills,boss:!!this.boss,exit:this.ex.id,seconds:this.clock,secured:secure(this.pack,this.safe,success,this.ex.dropped)}
+  const ready=questReady(s)
+  this.result.income=this.buffs.passiveIncome
+  if(this.temporaryArmor){this.p.level=0;this.p.armor=Math.min(this.p.armor,this.maxArmor)}
+  if(!success){
+   const items=this.pack.list.slice(0,12).map(i=>i.id)
+   const {gun,sidearm}=s,{x,y,level}=this.p
+   const ap=Math.min(this.p.armor,armor[level])
+   s.corpse=items.length||gun!=='m9'||sidearm!=='m9'||level?
+    {map:this.map.id,...openPoint(this.map,x,y),gun,sidearm,level,ap,items}:null
+  }else if(this.corpse)s.corpse=null
+  s.ap=this.p.armor
+  if(!s.ap)s.level=0
+  settle(s,this.result)
+  if(success){
+   this.result.nextSector=clearSector(s,this.map.id)
+   this.sound.gold()
+  }
+  else this.sound.tone(146,.92,.28,36)
+  this.result.questCompleted=!ready&&questReady(s)
+ }
+ dropSupply(){
+  if(this.airdrop)return
+  const map=this.map
+  const clearSite=(x,y)=>!blocked(map,x,y,38)&&!map.buildings.some(b=>inside(b,{x,y}))&&
+   [...map.boxes,map.lever,...map.exits].every(b=>dist(b,{x,y})>96)
+  // Walk a 32px grid out from the center, keeping the crate away from roofs and props.
+  let point=map.airdropPoint
+  if(!point||!clearSite(point.x,point.y)){
+   outer:for(let r=0;r<30;r++)for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+    if(Math.max(Math.abs(i),Math.abs(j))!==r)continue
+    const x=1280+i*32,y=960+j*32
+    if(clearSite(x,y)){point={x,y};break outer}
+   }
+  }
+  map.airdropPoint=point
+  const crate=this.airdrop=container('airdrop',point.x,point.y,map.tierBoost)
+  map.boxes.push(crate)
+  this.notice('✈ 战术空投已落地 · 高价值金红物资','✈ Tactical airdrop landed · High-value loot')
+  this.sound.flyover?.()
+  alert(this,crate,720)
+ }
+ triggerStorm(){
+  const t=this.clock
+  this.sheltered=this.map.buildings.some(b=>inside(b,this.p))||this.beacons.some(b=>dist(b,this.p)<=b.radius)
+  const state=this.map.stage<4||t<115||t>=151?'clear':t<127?'warn':'active'
+  if(state==='warn'&&this.stormState!=='warn')this.sound.alarm()
+  this.stormState=state
+  if(state!=='active')return
+  // Fixed 1.5s pulses from landfall. Covered pulses expire without banking damage.
+  const pulse=Math.floor((t-127)/1.5)
+  if(this.lastPulse===pulse)return
+  this.lastPulse=pulse
+  if(this.sheltered||this.stimTime>0)return
+  this.p.hp=Math.max(0,this.p.hp-this.absorbOverheal(this.shield?2:4))
+  this.shock=.25
+  this.effect('shock',this.p,.32)
+  this.sound.tone(820,.18,.14,65)
+ }
+ updateBleed(dt){
+  if(this.save.op===4)this.bleed=0
+  if(!this.bleed||!this.p.hp)return
+  this.bleedTick-=Math.min(dt,this.bleed)
+  this.bleed=Math.max(0,this.bleed-dt)
+  if(this.bleed<1e-9)this.bleed=0
+  while(this.bleedTick<=1e-9){
+   this.p.hp=Math.max(1,this.p.hp-(this.shield?1:2))
+   this.bleedTick++
+  }
+ }
+ tick(dt){
+  // Subdivide slow frames so dashes, cooldowns and extraction holds keep their timing.
+  const span=Math.min(.25,Math.max(0,dt))
+  this.frame++
+  const n=Math.ceil(span*60)
+  for(let i=0;i<n;i++)this.update(span/n,this.frame)
+ }
+ update(dt,frame){
+  if(this.result)return
+  const slowed=Math.min(dt,this.slow)
+  this.slow-=slowed;dt-=slowed*.75
+  this.clock+=dt
+  const p=this.p,s=this.save
+  const enemyDt=dt-.7*Math.min(dt,this.bulletTime)
+  for(const k of ['cool','buff','ultCool','shield','empCooldown','brace','cloak','overdrive','bulletTime','rush']){
+   this[k]=this[k]<=dt+1e-9?0:this[k]-dt
+  }
+  if(!this.overdrive)this.overheal=0
+  for(const k of ['shock','stimTime','dash','roll','hit','noticeTime','gold','hurt','beat','siren','step','confirm'])this[k]=Math.max(0,(this[k]||0)-dt)
+  this.shake*=Math.exp(-dt*15);this.recoil=Math.max(0,this.recoil-dt*1.85)
+  this.coolShot=this.coolShot>0?this.coolShot-dt:0
+  if(this.pump&&(this.pump=Math.max(0,this.pump-dt))===0){
+   this.eject(p,'m870');this.sound.play('clipload2',.9,.92)
+  }
+  if(this.reload&&!this.inserted&&this.reload<=this.reloadTime*.38){
+   this.sound.play('clipload2');this.inserted=true
+  }
+  if(this.reload&&(this.reload=Math.max(0,this.reload-dt))===0){
+   const n=Math.min(this.stats.mag-this.mag.ammo,this.mag.reserve)
+   this.mag.ammo+=n;this.mag.reserve-=n;if(this.empty)this.sound.play('singlebullet1')
+  }
+  if(this.tap||this.firing||this.aiming)this.holstered=false
+  if(this.heal)this.updateHeal(dt)
+  const v=this.dash?this.dir:this.vector()
+  const sprint=v&&(this.keys.has('ShiftLeft')||this.keys.has('ShiftRight'))&&!this.tired&&!this.heal
+  this.stamina=this.overdrive?this.buffs.maxStamina:Math.max(0,Math.min(this.buffs.maxStamina,this.stamina+dt*(sprint?-24:16)))
+  if(!this.stamina)this.tired=true
+  if(this.stamina>25)this.tired=false
+  this.moving=!!v
+  const aiming=this.aiming&&!sprint&&!this.dash&&!this.reload&&!this.heal
+  const adsTime={pistol:.07,smg:.09,ar:.14,shotgun:.16,lmg:.2,dmr:.21}[this.stats.cls]
+  this.ads+=((aiming?1:0)-this.ads)*Math.min(1,dt*3/adsTime)
+  const heavy=s.op===1&&['shotgun','lmg'].includes(this.stats.cls)
+  const boost=(s.chip==='runner'?1.15:1)*(this.cloak?1.25:1)*(this.rush?1.18:1)
+  const speed=boost*(this.dash?620:this.heal?90:sprint?355*this.buffs.sprintMul:240*(1-this.ads*(heavy?0:this.stats.cls==='pistol'?.08:.25)))*(s.op===1&&this.buff?1.22:1)*(this.holstered?1.18:1)*(this.stimTime?1.2:1)
+  const ramp=this.dash?1:1-Math.exp(-dt/.06)
+  this.mx+=((v?.x||0)*speed-this.mx)*ramp
+  this.my+=((v?.y||0)*speed-this.my)*ramp
+  slide(this.map,p,this.mx*dt,this.my*dt)
+  if(this.dash&&this.ghosts&&this.dash<=this.ghosts*.06){
+   this.effect('echo',p,.24,{a:p.a,id:this.gun});this.ghosts--
+  }
+  if(v){
+   this.stride+=dt*speed*.061
+   if(!this.step){
+    this.step=this.dash?.026:sprint?.17:.25;this.effect('dust',p,.34,{a:Math.atan2(-this.my,-this.mx)})
+    if(!this.cloak)alert(this,p,(sprint||this.dash?300:180)*(s.op===2?.7:1))
+    if(!this.dash)this.sound.tone(90,.06,.04,47)
+   }
+  }
+  // Re-aim after movement on every fixed substep, using this frame's rendered camera.
+  if(this.aimPoint){
+   p.a=angle(p,this.aimPoint)
+   this.aimDistance=dist(p,this.aimPoint)
+  }
+  if(this.clock>=75&&!this.airdrop)this.dropSupply()
+  this.updateAbilities(dt)
+  this.triggerStorm()
+  this.updateBleed(dt)
+  if(!p.hp)return this.finish(false)
+  this.nearby()
+  const w=this.stats
+  if((this.tap||this.firing&&w.auto)&&this.coolShot<=1e-9&&!this.overlay&&!this.reload&&!this.heal&&!this.dash){
+   if(this.mag.ammo){this.mag.ammo--;this.coolShot=(this.firing&&w.auto?this.coolShot:0)+w.rate/(this.overdrive?1.25:1);this.fire(p,this.gun,p.a)}
+   else{
+    this.sound.play('singlebullet1',.6,1.6,.12);this.coolShot=.3;this.effect('number',p,.5,{str:'EMPTY',vx:0,row:0,color:'#ffb359'})
+    if(this.mag.reserve)this.key('KeyR')
+    else this.notice('弹药耗尽 · 切换武器','EMPTY · Switch weapon')
+   }
+  }
+  this.tap=false
+  for(const u of [p,...this.enemies])if(u.hp){
+   const step=u===p?dt:enemyDt
+   u.kick=(u.kick||0)*Math.exp(-step*31)
+   if(u.flash>0)u.flash-=dt
+   if(!u.stun&&(u.vx||u.vy)){
+    slide(this.map,u,u.vx*step,u.vy*step)
+    u.vx*=Math.exp(-step*14);u.vy*=Math.exp(-step*14)
+   }
+   if(u!==p)think(this,u,step,dt)
+  }
+  this.bullets=this.bullets.filter(b=>this.travel(b,b.stats.speed*(b.source===p?dt:enemyDt)))
+  const blasts=[]
+  this.fx=this.fx.filter(f=>{
+   // A flash produced by this frame must be rendered once even on a multi-step tick.
+   if(frame&&f.type==='flash'&&f.frame===frame)return true
+   f.t-=dt
+   if(f.t<=1e-9&&f.type==='grenade'){
+    const point={x:f.x+f.dx,y:f.y+f.dy}
+    blasts.push({point,f});return false
+   }
+   if(!this.spatialEffects&&f.t<=0&&f.type==='shell')this.marks.push({type:'shell',hull:f.hull,x:f.x+Math.cos(f.a)*47,y:f.y+Math.sin(f.a)*47,a:f.a})
+   return f.t>0
+  })
+  for(const {point,f} of blasts)this.land(point,f)
+  while(this.marks.length>300)this.marks.splice(this.marks.findIndex(m=>m.type!=='scorch'),1)
+  this.smoke=this.smoke.filter(b=>{b.radius=Math.min(112,b.radius+dt*160);return (b.t-=dt)>0})
+  if(p.hp<32&&!this.beat){this.beat=.85;this.sound.heart()}
+  if(this.loot){
+   const i=this.loot.g.list.find(i=>!i.known)
+   if(i){
+    const tier=items[i.id].tier
+    i.progress=(i.progress||0)+dt*this.buffs.appraiseMul/appraiseTime(tier)
+    if(tier>=4&&i.progress<.5&&!i.pulse){i.pulse=true;this.sound.heart()}
+    if(i.progress>=1-1e-9){
+     i.progress=1
+     i.known=true
+     if(tier>=4){this.gold=tier===5?1.45:.72;this.sound.gold()}
+     else this.sound.tone(420+tier*190,.16,.1,800+tier*240)
+    }
+   }
+  }
+  if(this.guide===1&&this.safe.list.length)this.guide=2
+  if(this.guide===2&&this.kills)this.guide=3
+  if(this.guide===3&&this.used)this.guide=4
+  if(this.guide===4&&this.zone)this.guide=0
+  // Boost only hold progress. The powered gate still expires in real time.
+  const exit=this.zone?.id
+  if(s.op===4&&exit)advance(this.ex,exit,0,false,this.map.exits)
+  if(s.op===4&&this.ex.id===exit&&exit)this.ex.progress+=.2*(exit==='B'?Math.min(dt,this.ex.gate):dt)
+  advance(this.ex,exit,dt,false,this.map.exits)
+  if(this.ex.alarm&&!this.siren){this.sound.alarm();this.siren=.72;alert(this,p,820)}
+  if(!p.hp||this.clock>=this.map.duration)this.finish(false)
+  else if(this.ex.done)this.finish(true)
+ }
+}

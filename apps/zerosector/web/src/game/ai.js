@@ -1,0 +1,125 @@
+import {dist,angle} from '../core/combat.js'
+import {slide,blocked} from '../core/map.js'
+import {clear} from './vision.js'
+import {maps} from '../core/maps.js'
+export function squad(map=maps.dam){
+ const diff=(map.stage-1)/14
+ const scale=(base,gain)=>base+Math.round(gain*diff)
+ const {hp:health,armor:plate,weapon:gun}=map.bossStats
+ const advanced=['ak12','p90','scar','saiga','m249','awm']
+ if(map.stage>=10)advanced.push('hk416','val','mp7','pkp','aa12')
+ let next=map.stage-6
+ const stats={
+  guard:[scale(68,50),scale(0,45),map.act>=3?'m4':'mp5'],
+  elite:[scale(100,75),scale(55,60),'m4'],
+  boss:[health,plate,gun],rival:[scale(115,80),scale(65,55),'m4']
+ }
+ return map.squad.map(({type,x,y,weapon:custom},i)=>{
+  const [hp,armor,weapon]=stats[type]
+  const upgraded=map.stage>=6&&!custom&&(type==='elite'||type==='rival')?advanced[next++%advanced.length]:null
+  return {x,y,type,hp,max:hp,armor,maxArmor:armor,sprite:'enemy_'+type,weapon:custom??upgraded??(map.stage===1&&i===0?'m4':weapon),home:{x,y},team:type==='rival'?2:1,level:type==='boss'?3:2,a:Math.PI,cd:(i===0?.55:1)*(1-.16*diff),diff,burst:0,think:0,focus:0,index:i,way:0,scavenged:[]}
+ })
+}
+// Cache the navigation mesh per raid. A blocked patrol can route around compound walls.
+function route(map,u,t){
+ const index=o=>Math.floor(o.y/32)*80+Math.floor(o.x/32)
+ const point=i=>({x:(i%80)*32+16,y:Math.floor(i/80)*32+16})
+ if(!map.nav)map.nav=Array.from({length:4800},(_,i)=>{const p=point(i);return !blocked(map,p.x,p.y,18)})
+ const start=index(u),goal=index(t),q=[start],prev=new Int32Array(4800).fill(-1)
+ prev[start]=start
+ let best=start
+ for(let k=0;k<q.length;k++){
+  const i=q[k]
+  if(dist(point(i),t)<dist(point(best),t))best=i
+  if(i===goal)break
+  for(const j of [i+1,i-1,i+80,i-80])if(map.nav[j]&&prev[j]<0){prev[j]=i;q.push(j)}
+ }
+ const path=[]
+ for(let i=best;i!==start;i=prev[i])path.push(point(i))
+ return path
+}
+export function alert(g,p,range){
+ for(const u of g.enemies)if(u.hp&&u!==p&&dist(p,u)<range&&u.team!==p.team){
+  // Keep the insertion sentry on watch during distant NPC firefights.
+  if(!u.index&&g.clock<6&&p!==g.p&&dist(u,g.p)>415)continue
+  u.heard={x:p.x,y:p.y};u.focus=5
+ }
+}
+export function patrol(u,map=maps.dam){
+ const loop=map.flanks[u.index%2]
+ if(dist(u,loop[u.way])<38)u.way=(u.way+1)%loop.length
+ return loop[u.way]
+}
+export function think(g,u,dt,elapsed=dt){
+ if(u.stun>0){
+  u.stun=Math.max(0,u.stun-elapsed)
+  if(u.stun<1e-9)u.stun=0
+  return
+ }
+ const pace=1-.16*u.diff
+ const sniper=u.weapon==='sr'||u.weapon==='awm',pump=u.weapon==='m870'||u.weapon==='saiga',autoShotgun=u.weapon==='aa12'
+ const rival=u.type==='rival',boss=u.type==='boss'
+ if(u.index===0&&g.clock<6&&dist(u,g.p)>415&&!u.focus)return
+ u.cd-=dt;u.think-=dt;u.focus-=dt
+ if(boss&&u.hp<130&&!u.smoked){u.smoked=true;g.cloud(u)}
+ if(u.think<=0){
+  u.think=(.19+Math.random()*.09)*pace
+  const old=u.target
+  u.target=null
+  let min=u.weapon==='sr'?620:pump||autoShotgun?310:rival?470:boss?500:u.index===0?415:380
+  for(const t of [g.p,...g.enemies]){
+   if(t.team===u.team||!t.hp||t===g.p&&g.cloak>0)continue
+   const d=dist(u,t)
+   if(d<min&&clear(g,u,t)){min=d;u.target=t}
+  }
+  if(u.target){
+   if(!old)u.cd=Math.max(u.cd,.53*pace)
+   u.heard={x:u.target.x,y:u.target.y};u.focus=4
+  }
+  let goal
+  if(u.target){
+   const a=angle(u,u.target)+(u.index%2?1:-1)*Math.sign(Math.sin(g.clock*1.4))*(min>265?.42:1.6)
+   goal={x:u.x+Math.cos(a)*92,y:u.y+Math.sin(a)*92}
+  }else if(u.focus>0)goal=u.heard
+  else if(rival){
+   const z=g.map.rivalZone
+   const crates=g.map.boxes.filter(b=>!b.opened&&b.type!=='starter'&&b.type!=='corpse'&&
+    (!z||b.x>z.x&&b.x<z.x+z.w&&b.y>z.y&&b.y<z.y+z.h))
+   goal=crates.sort((a,b)=>dist(u,a)-dist(u,b))[0]||patrol(u,g.map)
+   if(dist(u,goal)<50&&goal.g){
+    goal.opened=true;u.scavenged.push(...goal.g.list.splice(0,2))
+   }
+  }else{
+   const phase=g.clock*.55+u.index
+   goal={x:u.home.x+Math.cos(phase)*68,y:u.home.y+Math.sin(phase)*60}
+  }
+  u.goal=goal
+  if(!u.target&&dist(u,goal)>68)u.path=route(g.map,u,goal)
+  else u.path=[]
+ }
+ const t=u.target
+ if(t?.hp&&clear(g,u,t)){
+  u.a=angle(u,t)
+  if(u.cd<=0){
+   const spread=(sniper?.075:boss?.11:rival?.135:.17)*(1-.19*u.diff)*Math.min(1,dist(u,t)/165+.35)
+   g.fire(u,u.weapon,u.a,(Math.random()*2-1)*spread)
+   u.burst++
+   if(sniper||pump){u.cd=sniper?2.1:.96;u.burst=0}
+   else if(u.burst>=(boss?3:u.type==='guard'?1:2)){u.cd=boss?.84:rival?.86:1.18;u.burst=0}
+   else u.cd=autoShotgun?60/320:.12
+   u.cd*=pace
+  }
+ }
+
+ while(u.path.length&&dist(u,u.path.at(-1))<6)u.path.pop()
+ const goal=u.path.at(-1)||u.goal
+ if(goal&&dist(u,goal)>4){
+  const a=angle(u,goal),speed=dt*(t?42:rival?102+32*u.diff:u.focus>0?94:52)
+  if(!t)u.a=a
+  u.stride=(u.stride||0)+speed*.08
+  if((u.nextStep||0)<=g.clock&&dist(g.p,u)<360&&!clear(g,g.p,u)){
+   g.effect('noise',u,.69);u.nextStep=g.clock+.65
+  }
+  slide(g.map,u,Math.cos(a)*speed,Math.sin(a)*speed)
+ }
+}

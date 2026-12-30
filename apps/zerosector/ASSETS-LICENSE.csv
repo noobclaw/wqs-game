@@ -1,0 +1,194 @@
+filename,source_pack,original_filename,author,license,source_url,modifications,attribution_required
+grass.png,topdown-shooter,PNG/Tiles/tile_01.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+lawn.png,topdown-shooter,PNG/Tiles/tile_17.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+dirt.png,topdown-shooter,PNG/Tiles/tile_05.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+sand.png,tanks-redux,PNG/Retina/tileSand1.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,Renamed only,No
+concrete.png,topdown-shooter,PNG/Tiles/tile_07.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+slab.png,topdown-shooter,PNG/Tiles/tile_09.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+asphalt.png,topdown-shooter,PNG/Tiles/tile_86.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+line.png,topdown-shooter,PNG/Tiles/tile_57.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+white.png,topdown-shooter,PNG/Tiles/tile_63.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+corner.png,topdown-shooter,PNG/Tiles/tile_61.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+plank.png,topdown-shooter,PNG/Tiles/tile_42.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+wall.png,topdown-shooter,PNG/Tiles/tile_523.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+door.png,topdown-shooter,PNG/Tiles/tile_526.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+box.png,topdown-shooter,PNG/Tiles/tile_129.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+shrub.png,topdown-shooter,PNG/Tiles/tile_183.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+bush.png,topdown-shooter,PNG/Tiles/tile_235.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+rubble.png,topdown-shooter,PNG/Tiles/tile_293.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+paper.png,topdown-shooter,PNG/Tiles/tile_263.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+stones.png,topdown-shooter,PNG/Tiles/tile_237.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+desk.png,topdown-shooter,PNG/Tiles/tile_469.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+chair.png,topdown-shooter,PNG/Tiles/tile_536.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+couch.png,topdown-shooter,PNG/Tiles/tile_502.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+pipe.png,topdown-shooter,PNG/Tiles/tile_490.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,Renamed only,No
+soldier1_machine.png,topdown-shooter,PNG/Soldier 1/soldier1_machine.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+soldier1_gun.png,topdown-shooter,PNG/Soldier 1/soldier1_gun.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+soldier1_reload.png,topdown-shooter,PNG/Soldier 1/soldier1_reload.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+soldier1_silencer.png,topdown-shooter,PNG/Soldier 1/soldier1_silencer.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+robot1_machine.png,topdown-shooter,PNG/Robot 1/robot1_machine.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+hitman1_machine.png,topdown-shooter,PNG/Hitman 1/hitman1_machine.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+survivor1_machine.png,topdown-shooter,PNG/Survivor 1/survivor1_machine.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+manbrown_machine.png,topdown-shooter,PNG/Man Brown/manbrown_machine.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+manbrown_gun.png,topdown-shooter,PNG/Man Brown/manbrown_gun.png,Kenney,CC0 1.0,https://opengameart.org/content/topdown-shooter,None,No
+tank_green.png,tanks-redux,PNG/Retina/tank_green.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+tank_dark.png,tanks-redux,PNG/Retina/tank_dark.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+tank_darkLarge.png,tanks-redux,PNG/Retina/tank_darkLarge.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+tank_sand.png,tanks-redux,PNG/Retina/tank_sand.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+tankBody_huge.png,tanks-redux,PNG/Retina/tankBody_huge.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+bulletSand1.png,tanks-redux,PNG/Retina/bulletSand1.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+shotOrange.png,tanks-redux,PNG/Retina/shotOrange.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+tracksDouble.png,tanks-redux,PNG/Retina/tracksDouble.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+treeGreen_large.png,tanks-redux,PNG/Retina/treeGreen_large.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+treeBrown_small.png,tanks-redux,PNG/Retina/treeBrown_small.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+treeGreen_small.png,tanks-redux,PNG/Retina/treeGreen_small.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+treeGreen_twigs.png,tanks-redux,PNG/Retina/treeGreen_twigs.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+crateMetal.png,tanks-redux,PNG/Retina/crateMetal.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+crateWood.png,tanks-redux,PNG/Retina/crateWood.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+barricadeMetal.png,tanks-redux,PNG/Retina/barricadeMetal.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+barricadeWood.png,tanks-redux,PNG/Retina/barricadeWood.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+barrelRed_top.png,tanks-redux,PNG/Retina/barrelRed_top.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+barrelGreen_top.png,tanks-redux,PNG/Retina/barrelGreen_top.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+barrelRust_top.png,tanks-redux,PNG/Retina/barrelRust_top.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+sandbagBeige.png,tanks-redux,PNG/Retina/sandbagBeige.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+sandbagBrown.png,tanks-redux,PNG/Retina/sandbagBrown.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+fenceYellow.png,tanks-redux,PNG/Retina/fenceYellow.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+oilSpill_large.png,tanks-redux,PNG/Retina/oilSpill_large.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+wireCrooked.png,tanks-redux,PNG/Retina/wireCrooked.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosion1.png,tanks-redux,PNG/Retina/explosion1.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosion2.png,tanks-redux,PNG/Retina/explosion2.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosion3.png,tanks-redux,PNG/Retina/explosion3.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosion4.png,tanks-redux,PNG/Retina/explosion4.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosion5.png,tanks-redux,PNG/Retina/explosion5.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosionSmoke1.png,tanks-redux,PNG/Retina/explosionSmoke1.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosionSmoke2.png,tanks-redux,PNG/Retina/explosionSmoke2.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosionSmoke3.png,tanks-redux,PNG/Retina/explosionSmoke3.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosionSmoke4.png,tanks-redux,PNG/Retina/explosionSmoke4.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+explosionSmoke5.png,tanks-redux,PNG/Retina/explosionSmoke5.png,Kenney,CC0 1.0,https://opengameart.org/content/top-down-tanks-redux,None,No
+aim.png,crosshair,PNG/Outline x2x/crosshair-020.png,Kenney,CC0 1.0,https://opengameart.org/content/crosshair-pack-200%C3%97,Renamed only,No
+hit.png,crosshair,PNG/Outline x2x/crosshair-036.png,Kenney,CC0 1.0,https://opengameart.org/content/crosshair-pack-200%C3%97,Renamed only,No
+clipload1.wav,firearms,clipload1.wav,Brian MacIntosh,CC0 1.0,https://opengameart.org/content/gun-reload-sound-effects,None,No
+clipload2.wav,firearms,clipload2.wav,Brian MacIntosh,CC0 1.0,https://opengameart.org/content/gun-reload-sound-effects,None,No
+ak47.ogg,firearms,ak47.ogg,Ben Jaszczak et al.,CC0 1.0,https://opengameart.org/content/the-free-firearm-sound-library,None,No
+singlebullet1.wav,firearms,singlebullet1.wav,Brian MacIntosh,CC0 1.0,https://opengameart.org/content/gun-reload-sound-effects,None,No
+bang_03.ogg,bang-sfx,bang_03.ogg,rubberduck,CC0 1.0,https://opengameart.org/content/25-cc0-bang-firework-sfx,None,No
+bang_08.ogg,bang-sfx,bang_08.ogg,rubberduck,CC0 1.0,https://opengameart.org/content/25-cc0-bang-firework-sfx,None,No
+shot_01.ogg,bang-sfx,shot_01.ogg,rubberduck,CC0 1.0,https://opengameart.org/content/25-cc0-bang-firework-sfx,None,No
+shot_02.ogg,bang-sfx,shot_02.ogg,rubberduck,CC0 1.0,https://opengameart.org/content/25-cc0-bang-firework-sfx,None,No
+cannon_03.ogg,bang-sfx,cannon_03.ogg,rubberduck,CC0 1.0,https://opengameart.org/content/25-cc0-bang-firework-sfx,None,No
+pbr/boot.png,ZeroSector Studio,boot.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/enemy_boss.png,ZeroSector Studio,enemy_boss.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/enemy_elite.png,ZeroSector Studio,enemy_elite.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/enemy_guard.png,ZeroSector Studio,enemy_guard.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/enemy_rival.png,ZeroSector Studio,enemy_rival.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gear_armor.png,ZeroSector Studio,gear_armor.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gear_med.png,ZeroSector Studio,gear_med.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gear_pack.png,ZeroSector Studio,gear_pack.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gear_safe.png,ZeroSector Studio,gear_safe.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gear_smoke.png,ZeroSector Studio,gear_smoke.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_m4.png,ZeroSector Studio,gun_m4.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_m870.png,ZeroSector Studio,gun_m870.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_m9.png,ZeroSector Studio,gun_m9.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_mp5.png,ZeroSector Studio,gun_mp5.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_sr.png,ZeroSector Studio,gun_sr.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_aid.png,ZeroSector Studio,item_aid.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_ammo.png,ZeroSector Studio,item_ammo.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_black.png,ZeroSector Studio,item_black.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_bolt.png,ZeroSector Studio,item_bolt.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_card.png,ZeroSector Studio,item_card.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_cell.png,ZeroSector Studio,item_cell.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_chip.png,ZeroSector Studio,item_chip.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_crest.png,ZeroSector Studio,item_crest.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_drive.png,ZeroSector Studio,item_drive.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_files.png,ZeroSector Studio,item_files.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_fuel.png,ZeroSector Studio,item_fuel.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_knife.png,ZeroSector Studio,item_knife.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_lens.png,ZeroSector Studio,item_lens.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_radio.png,ZeroSector Studio,item_radio.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_scope.png,ZeroSector Studio,item_scope.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_shot.png,ZeroSector Studio,item_shot.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_tag.png,ZeroSector Studio,item_tag.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_tape.png,ZeroSector Studio,item_tape.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_watch.png,ZeroSector Studio,item_watch.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_wire.png,ZeroSector Studio,item_wire.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion.png,ZeroSector Studio,op_bastion.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_m870.png,ZeroSector Studio,op_bastion_m870.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_m870_reload.png,ZeroSector Studio,op_bastion_m870_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_m9.png,ZeroSector Studio,op_bastion_m9.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_m9_reload.png,ZeroSector Studio,op_bastion_m9_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_mp5.png,ZeroSector Studio,op_bastion_mp5.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_mp5_reload.png,ZeroSector Studio,op_bastion_mp5_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_reload.png,ZeroSector Studio,op_bastion_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_sr.png,ZeroSector Studio,op_bastion_sr.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_bastion_sr_reload.png,ZeroSector Studio,op_bastion_sr_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk.png,ZeroSector Studio,op_hawk.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_m870.png,ZeroSector Studio,op_hawk_m870.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_m870_reload.png,ZeroSector Studio,op_hawk_m870_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_m9.png,ZeroSector Studio,op_hawk_m9.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_m9_reload.png,ZeroSector Studio,op_hawk_m9_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_mp5.png,ZeroSector Studio,op_hawk_mp5.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_mp5_reload.png,ZeroSector Studio,op_hawk_mp5_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_reload.png,ZeroSector Studio,op_hawk_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_sr.png,ZeroSector Studio,op_hawk_sr.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_hawk_sr_reload.png,ZeroSector Studio,op_hawk_sr_reload.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/portrait_bastion.png,ZeroSector Studio,portrait_bastion.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/portrait_hawk.png,ZeroSector Studio,portrait_hawk.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/prop_barrel_red.png,ZeroSector Studio,prop_barrel_red.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/prop_crate_med.png,ZeroSector Studio,prop_crate_med.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/prop_crate_supply.png,ZeroSector Studio,prop_crate_supply.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/prop_crate_weapon.png,ZeroSector Studio,prop_crate_weapon.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/prop_lootbag.png,ZeroSector Studio,prop_lootbag.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/prop_safe.png,ZeroSector Studio,prop_safe.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/cover_barrier.png,ZeroSector Studio,cover_barrier.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/cover_drum.png,ZeroSector Studio,cover_drum.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/cover_hedgehog.png,ZeroSector Studio,cover_hedgehog.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/cover_sandbags.png,ZeroSector Studio,cover_sandbags.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/cover_timber.png,ZeroSector Studio,cover_timber.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/cover_turret.png,ZeroSector Studio,cover_turret.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_deagle.png,ZeroSector Studio,gun_deagle.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_p90.png,ZeroSector Studio,gun_p90.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_vector.png,ZeroSector Studio,gun_vector.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_ak12.png,ZeroSector Studio,gun_ak12.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_scar.png,ZeroSector Studio,gun_scar.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_saiga.png,ZeroSector Studio,gun_saiga.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_m249.png,ZeroSector Studio,gun_m249.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_awm.png,ZeroSector Studio,gun_awm.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_heart.png,ZeroSector Studio,item_heart.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_protocol.png,ZeroSector Studio,item_protocol.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_serum.png,ZeroSector Studio,item_serum.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_bar.png,ZeroSector Studio,item_bar.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_sat.png,ZeroSector Studio,item_sat.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_nvg.png,ZeroSector Studio,item_nvg.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_plate.png,ZeroSector Studio,item_plate.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_stim.png,ZeroSector Studio,item_stim.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_frag.png,ZeroSector Studio,item_frag.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_medbox.png,ZeroSector Studio,item_medbox.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_blueprint.png,ZeroSector Studio,item_blueprint.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/item_thermal.png,ZeroSector Studio,item_thermal.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/portrait_pyro.png,ZeroSector Studio,portrait_pyro.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_pyro.png,ZeroSector Studio,op_pyro.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/portrait_medic.png,ZeroSector Studio,portrait_medic.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_medic.png,ZeroSector Studio,op_medic.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/portrait_reaper.png,ZeroSector Studio,portrait_reaper.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_reaper.png,ZeroSector Studio,op_reaper.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/portrait_viper.png,ZeroSector Studio,portrait_viper.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/op_viper.png,ZeroSector Studio,op_viper.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_glock18.png,ZeroSector Studio,gun_glock18.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_revolver.png,ZeroSector Studio,gun_revolver.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_mp7.png,ZeroSector Studio,gun_mp7.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_hk416.png,ZeroSector Studio,gun_hk416.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_val.png,ZeroSector Studio,gun_val.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_aa12.png,ZeroSector Studio,gun_aa12.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_pkp.png,ZeroSector Studio,gun_pkp.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_vss.png,ZeroSector Studio,gun_vss.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gun_barrett.png,ZeroSector Studio,gun_barrett.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gear_helmet.png,ZeroSector Studio,gear_helmet.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/gear_rig.png,ZeroSector Studio,gear_rig.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/chip_vampire.png,ZeroSector Studio,chip_vampire.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/chip_runner.png,ZeroSector Studio,chip_runner.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/chip_greed.png,ZeroSector Studio,chip_greed.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/chip_overclock.png,ZeroSector Studio,chip_overclock.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/chip_juggernaut.png,ZeroSector Studio,chip_juggernaut.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+vendor/three.module.min.js,Three.js r170,build/three.module.min.js,Three.js Authors,MIT,https://github.com/mrdoob/three.js/tree/r170,Unmodified,Yes
+vendor/RoomEnvironment.js,Three.js r170,examples/jsm/environments/RoomEnvironment.js,Three.js Authors,MIT,https://github.com/mrdoob/three.js/tree/r170,Relative module import,Yes
+vendor/THREE-LICENSE.txt,Three.js r170,LICENSE,Three.js Authors,MIT,https://github.com/mrdoob/three.js/tree/r170,Renamed only,Yes

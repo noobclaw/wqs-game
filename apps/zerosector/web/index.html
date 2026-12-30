@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>ZEROSECTOR // 零号战区 · 战术撤离</title>
+ <link rel="icon" href="data:,">
+ <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+ <canvas id="field3d" hidden></canvas>
+ <canvas id="hud2d" aria-hidden="true" hidden></canvas>
+ <div id="graphics" role="status" hidden></div>
+ <main id="base"></main>
+ <section id="radio" hidden><span></span><button data-act="skip"></button></section>
+ <button id="prompt" data-act="interact" hidden></button>
+ <section id="overlay" hidden></section>
+ <div id="toast" role="status" hidden></div>
+ <script type="module" src="./src/main.js"></script>
+</body>
+</html>
