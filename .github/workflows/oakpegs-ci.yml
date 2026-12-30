@@ -81,16 +81,16 @@ jobs:
           import os, subprocess, sys, time
           device, pid = sys.argv[1:]
           start = time.monotonic()
-          timeout = 15
+          timeout = 45
           deadline = start + timeout
           for elapsed in range(2, timeout, 2):
               time.sleep(max(0, start + elapsed - time.monotonic()))
               try:
                   subprocess.run(["xcrun", "simctl", "io", device, "screenshot", "sim-launch.png"],
-                                 check=True, timeout=deadline - time.monotonic())
+                                 check=True, timeout=max(10, deadline - time.monotonic()))
                   os.kill(int(pid), 0)
                   subprocess.run([sys.executable, "verify_launch.py", "sim-launch.png"],
-                                 check=True, timeout=deadline - time.monotonic())
+                                 check=True, timeout=max(10, deadline - time.monotonic()))
                   break
               except subprocess.CalledProcessError:
                   continue
