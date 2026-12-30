@@ -47,8 +47,19 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/OakPegs.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
           cd "$RUNNER_TEMP"
-          test -s export/OakPegs.ipa
-          xcrun altool --upload-app -f export/OakPegs.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+          ls -la export/
+          shopt -s nullglob
+          ipas=(export/*.ipa)
+          if [[ ${#ipas[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly one IPA in export/, found ${#ipas[@]}" >&2
+            exit 1
+          fi
+          ipa="${ipas[0]}"
+          if [[ ! -f "$ipa" || ! -s "$ipa" ]]; then
+            echo "::error::Exported IPA is missing or empty: $ipa" >&2
+            exit 1
+          fi
+          xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
       - if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/oakpegs.keychain-db" || true
