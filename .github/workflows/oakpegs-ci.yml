@@ -72,11 +72,31 @@ jobs:
           s=json.load(sys.stdin)
           assert s["passedTests"]>=5 and s["failedTests"]==s["skippedTests"]==0,s'
           xcrun simctl install "$DEVICE" build/DerivedData/Build/Products/Debug-iphonesimulator/OakPegs.app
+          launch_logs() {
+            xcrun simctl spawn "$DEVICE" log show --last 30s --predicate 'process == "OakPegs"' || true
+          }
+          trap launch_logs ERR
           PID=$(xcrun simctl launch --terminate-running-process "$DEVICE" com.wqs.oakpegs | awk '{print $NF}')
-          sleep 5
-          xcrun simctl io "$DEVICE" screenshot sim-launch.png
-          kill -0 "$PID"
-          python3 verify_launch.py sim-launch.png
+          python3 - "$DEVICE" "$PID" <<'PY'
+          import os, subprocess, sys, time
+          device, pid = sys.argv[1:]
+          start = time.monotonic()
+          timeout = 15
+          deadline = start + timeout
+          for elapsed in range(2, timeout, 2):
+              time.sleep(max(0, start + elapsed - time.monotonic()))
+              try:
+                  subprocess.run(["xcrun", "simctl", "io", device, "screenshot", "sim-launch.png"],
+                                 check=True, timeout=deadline - time.monotonic())
+                  os.kill(int(pid), 0)
+                  subprocess.run([sys.executable, "verify_launch.py", "sim-launch.png"],
+                                 check=True, timeout=deadline - time.monotonic())
+                  break
+              except subprocess.CalledProcessError:
+                  continue
+          else:
+              sys.exit("OakPegs launch verification failed")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
