@@ -72,7 +72,7 @@ Object.defineProperty(window,'render_game_to_text',{value:()=>JSON.stringify({
  bossArchetype:g?.bossArchetype??bossArchetypes[s.map],
  ultReady:!!g&&!g.ultCool,cloaked:!!g?.cloak,ultCool:g?.ultCool??0,cloak:g?.cloak??0,bulletTime:g?.bulletTime??0,overdrive:g?.overdrive??0,
  helmet:s.helmet,chestRig:s.rig,chip:s.chip,maxArmor:g&&!g.result?g.maxArmor:maxArmor(s),
- phase,op:g?.isRange?g.save.op:s.op,parts:s.parts,quest:s.quest,holstered:!!g?.holstered,bleed:g?.bleed??0,
+ phase,op:g?.isRange?g.save.op:s.op,parts:s.parts,quest:s.quest,holstered:!!g?.holstered,meleeSwing:g?.meleeSwing??0,bleed:g?.bleed??0,
  storm:g?.stormState??'clear',sheltered:!!g?.sheltered,airdropActive:!!g?.airdrop?.g.list.length,corpseActive:!!g?.corpse?.corpseGear,
  mapStage:g?.map.stage??maps[s.map].stage,unlocked:s.unlocked,clearedCount:s.cleared.length,freeSelect:s.freeSelect,
  mapId:g?.map.id??s.map,mapCode:g?.map.code??maps[s.map].code,hp:g?.p.hp??buffs(s).maxHp+talentBonuses(s).bonusHp,armor:g?.p.armor??s.ap,ammo:g?.mag.ammo??0,reserveAmmo:g?.mag.reserve??0,

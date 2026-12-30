@@ -9,6 +9,7 @@ import {packs,safes,packCost,safeCost} from '../core/inventory.js'
 import {guns,tacticalGuns,armor,armorCost,mitigation,modPrices,bonuses,grades} from '../core/combat.js'
 import {helmets,rigs,chips,maxArmor,stockCap,skillCooldown} from '../core/equipment.js'
 import {stockLimits,accessible,dateKey,target,rewards,checkIn,claim} from '../core/save.js'
+import {assetURL} from './assets.js'
 import {icon,symbol,weapon,specs} from './icons.js'
 import {chart,label,lime,red} from './chart.js'
 export const $=id=>document.getElementById(id)
@@ -128,6 +129,7 @@ export class Base{
  }
  deploy(tr){
   const s=this.s
+  const blade=melees[s.melee]
   const m=this.map,op=operators[s.op],best=s.gun==='m9'&&bestPrimary(s)
   const ability=(key,skill)=>`<div title="${tr(...skill.summary)}"><kbd>${key}</kbd><b>${tr(...skill.name)}</b>${skill.cd?`<time>${+skillCooldown(s,skill.cd).toFixed(2)}s</time>`:`<span>${tr(...skill.summary)}</span>`}</div>`
   const multiplier=v=>(Number.isInteger(v)?v.toFixed(1):v)+'×'
@@ -164,6 +166,12 @@ export class Base{
     <div class="ability-kit">${ability(tr('被动','Passive'),op.passive)}${ability('Q',op.q)}${ability('V',op.v)}</div>
     <div class="cap"><span class="power">${power(s,tr)}</span> <small>${s.ap} / ${maxArmor(s)} AP</small></div>
     <div class="weapons">${[s.gun,s.sidearm].map((id,n)=>`<div><small>0${n+1}　${n?tr('副武器','Secondary'):tr('主武器','Primary')}</small>${weapon(id)}${specs(id,tr,s.mods)}</div>`).join('')}</div>
+    <button class="blade-slot" data-act="cycleMelee" style="--blade:${blade.color}">
+     <img class="blade-icon" src="${assetURL('melee_'+s.melee)}" alt="" draggable="false">
+     <span><small>X ${tr('近战武装','Melee')}</small><b>${tr(...blade.name)}</b></span>
+     <small>DMG ${blade.damage} · PEN ${Math.round(blade.pen*100)}%</small>
+     <strong>${tr('切换','Swap')} ↻</strong>
+    </button>
     <div class="gear">${small.map(([i,k,v])=>{
      const warn=i==='med'&&!s.med
      const accent=warn?' style="color:#ffca68"':''
@@ -245,7 +253,7 @@ export class Base{
    return `<h3>${label}　${list.length}</h3><section class="shop firearms">${list.map(card).join('')}</section>`
   }
   const body=tab==='guns'?group('secondary',tr('副武器','Sidearms'))+group('primary',tr('主武器','Primary')):
-   `<section class="shop ${tab}">${offers.map(card).join('')}</section>${tab==='rigs'?blades(s,tr):''}`
+   `${tab==='rigs'?blades(s,tr):''}<section class="shop ${tab}">${offers.map(card).join('')}</section>`
   return `<div class="columns">
    <article><div class="cap">${tr('物资仓库','Stash')}　${s.stash.length}<small>01 / STASH</small></div>
    <div class="stash">${s.stash.length?s.stash.map((id,i)=>itemTile(id,tr,need,i)).join(''):`<p>${tr('撤离后，战利品将存放在这里。','Extract to fill your stash.')}</p>`}</div>
@@ -388,6 +396,11 @@ export class Base{
   else if(key==='kit'&&canRecruit(s)){s.ap=Math.max(50,s.ap);s.level=Math.max(1,s.level);s.med=Math.max(2,s.med)}
   else if(key==='lang')s.lang=s.lang==='en'?'zh-Hans':'en'
   else if(key==='mute')s.muted=!s.muted
+  else if(key==='cycleMelee'){
+   const owned=s.ownedMelees
+   if(owned.length>1)equipMelee(s,owned[(owned.indexOf(s.melee)+1)%owned.length])
+   else{this.tab='store';this.marketTab='rigs'}
+  }
   else if(key==='cycleChip'){
    if(s.chips.length)s.chip=s.chips[s.chips.indexOf(s.chip)+1]??'none'
    else{this.tab='store';this.marketTab='rigs'}

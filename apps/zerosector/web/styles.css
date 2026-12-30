@@ -425,7 +425,7 @@ nav i.ready{background:#50ffc1;box-shadow:0 0 9px #50ffc1}
 /* Reserve the loadout and deploy rows, give remaining height to both portrait rows. */
 .lobby aside{
  display:grid;grid-template-columns:minmax(0,1fr);
- grid-template-rows:auto minmax(0,1fr) auto auto auto auto auto auto;min-height:0;
+ grid-template-rows:auto minmax(0,1fr) repeat(7,auto);min-height:0;
  padding:1.5vh clamp(12px,1.35vw,24px);gap:clamp(4px,.85vh,12px);
 }
 aside .choices{min-height:0;grid-template-rows:repeat(2,minmax(0,1fr));gap:5px}
@@ -445,6 +445,20 @@ aside .weapons .firearm{height:clamp(35px,6.25vh,72px)}
 aside .weapons .specs{gap:1px}
 aside .weapons .specs small{letter-spacing:-.2px}
 aside .weapons .grade{letter-spacing:0}
+aside .blade-slot{
+ display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;padding:1px 9px 1px 5px;
+ border-left:3px solid var(--blade);background:linear-gradient(110deg,#324951,#101f28);
+ font-size:12px;white-space:nowrap;text-align:left;line-height:1.2
+}
+.blade-slot .blade-icon{width:clamp(32px,5.6vh,56px);height:clamp(32px,5.6vh,56px);filter:drop-shadow(1px 2px 2px #0009)}
+.blade-slot small{display:block;font-size:11px;color:#c9dbde;letter-spacing:0}
+.blade-slot b{color:var(--blade);font-size:13px}
+.blade-slot strong{color:var(--aqua);font-size:11px}
+@media(max-width:1150px){
+ aside .blade-slot{gap:5px;padding-right:6px}
+ .blade-slot small{font-size:10px}
+ .blade-slot b{font-size:12px}
+}
 aside .gear{grid-template-columns:1fr 1fr 1fr 1.36fr;gap:4px}
 aside .gear>div,aside .gear>.chip-slot{
  display:grid;grid-template-columns:30% 1fr;align-items:center;justify-items:center;
@@ -459,7 +473,9 @@ aside .weapons .specs small{display:flex;flex-wrap:wrap;gap:2px 5px}
 aside .gear small{font-size:11px;letter-spacing:0}
 aside .start{min-height:clamp(44px,7.5vh,84px)}
 @media(max-height:690px){
- .lobby aside{padding:8px 12px;gap:4px}
+ .lobby aside{padding:6px 12px;gap:3px}
+ .ability-kit>div{height:19px}
+ aside .choices button div{padding:4px 1px 2px}
  aside .cap{font-size:14px}
  aside .weapons>div{padding:3px 5px}
  aside .weapons .firearm{height:32px}
@@ -621,7 +637,9 @@ aside .start{min-height:clamp(44px,7.5vh,84px)}
  .modal label{flex-wrap:wrap}
 }
 @media(max-height:500px){
- .lobby aside{grid-template-rows:auto minmax(57px,1fr) auto auto auto auto auto auto}
+ .lobby aside{grid-template-rows:auto minmax(57px,1fr) repeat(7,auto)}
+ aside .blade-slot{padding-block:0}
+ .blade-slot .blade-icon{width:26px;height:26px}
  aside .cap{font-size:12px;line-height:16px}
  aside .cap small,aside .power{font-size:10px}
  aside .choices{gap:3px}

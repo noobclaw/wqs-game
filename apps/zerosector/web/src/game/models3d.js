@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.min.js'
 import {guns,tacticalGuns,mount,dist,angle} from '../core/combat.js'
+import {melees,meleeOrder} from '../core/progression.js'
 import {clear,radius} from './vision.js'
 import {finish,surface,texture,fieldWear} from './textures3d.js'
 import {M,barrelY,to3,cutaway} from './space3d.js'
@@ -387,6 +388,127 @@ export function firearm(parent,u,id,scale=1){
  const emitter=group(gun,peq,0,0)
  return {gun,mag,emitter,grip}
 }
+// Local +X runs from the grip to the point. Keep the broad face up for the overhead camera.
+// Each section gives x, spine, grind line and cutting edge in the XZ plane.
+function bladeProfile(o,sections,steel,edge,energy=false){
+ for(let face=0;face<2;face++){
+  const shape=geometry(o.name+':facet'+face,()=>{
+   const outline=new T.Shape()
+   outline.moveTo(sections[0][0],sections[0][1+face])
+   for(let i=1;i<sections.length;i++)outline.lineTo(sections[i][0],sections[i][1+face])
+   for(let i=sections.length-2;i>=0;i--)outline.lineTo(sections[i][0],sections[i][2+face])
+   const depth=face?.022:.046
+   return new T.ExtrudeGeometry(outline,{depth,bevelEnabled:false}).translate(0,0,-depth/2).rotateX(pi/2)
+  })
+  part(o,shape,face?edge:steel,0,0,0,1,1,1,face||energy?luminous:'steel')
+ }
+}
+
+export function meleeBlade(parent,id){
+ const o=group(parent)
+ o.name=id
+ const band=(x,r,width,color,kind='steel',sides=12)=>{
+  const m=cylinder(o,color,x,0,0,r,width,kind,1,sides)
+  m.rotation.z=pi/2
+  return m
+ }
+ if(id==='knife'){
+  soft(o,olive,0,0,0,.32,.115,.127,'fabric')
+  for(let i=-3;i<=3;i++)band(i*.04,.07,.018,0x879450,'fabric')
+  band(-.17,.078,.045,iron)
+  soft(o,silver,.177,0,.018,.047,.092,.286)
+  const ring=geometry('bayonetRing',()=>new T.TorusGeometry(.069,.019,8,20))
+  part(o,ring,silver,.177,0,-.135,1,1,1).rotation.y=pi/2
+  bladeProfile(o,[[.19,-.088,.044,.09],[.73,-.088,.044,.09],[.87,-.046,.026,.078],
+   [1.04,-.027,-.027,-.027]],0x586878,0xf3fbff)
+  soft(o,ink,.51,0,-.023,.47,.052,.042)
+  box(o,silver,.51,0,-.051,.43,.054,.009)
+ }else if(id==='machete'){
+  soft(o,0x804428,0,0,0,.38,.128,.157,'wood')
+  for(const x of [-.115,0,.115])cylinder(o,gold,x,0,0,.019,.136)
+  band(-.19,.104,.056,gold)
+  band(.19,.102,.075,gold)
+  band(.149,.089,.019,rubber)
+  bladeProfile(o,[[.22,-.078,.04,.093],[.42,-.129,.005,.067],[.63,-.137,.037,.11],
+   [.85,-.082,.167,.25],[1.02,.003,.223,.309],[1.16,.104,.245,.299],
+   [1.27,.222,.222,.222]],0x8995a1,0xfff2ce)
+  rod(o,iron,[.31,.023,-.052],[.613,.023,-.097],.012)
+ }else if(id==='katana'){
+  soft(o,0xe5cd99,-.053,0,0,.478,.09,.116,'fabric')
+  for(let i=0;i<8;i++)for(const sign of both){
+   const wrap=box(o,rubber,-.259+i*.059,0,0,.033,.114,.138,'fabric')
+   wrap.rotation.y=sign*.39
+  }
+  band(-.303,.074,.038,gold)
+  band(.19,.166,.043,gold,'steel',6)
+  band(.19,.135,.051,ink,'steel',6)
+  band(.25,.071,.076,gold)
+  bladeProfile(o,[[.276,-.071,.026,.072],[.57,-.074,.025,.071],[.85,-.09,.008,.053],
+   [1.13,-.122,-.019,.019],[1.39,-.166,-.076,-.035],[1.59,-.211,-.128,-.086],
+   [1.696,-.235,-.235,-.235]],0xc9ecf7,0x71f6ff)
+ }else if(id==='plasma'){
+  const neon=0xff3ee0,ion=0x4efaff
+  band(-.024,.084,.409,rubber,'fabric')
+  for(const x of [-.204,-.148,-.092,.101])band(x,.09,.031,iron)
+  band(-.167,.092,.022,ion,luminous)
+  band(.176,.15,.125,ink,'steel',8)
+  band(.161,.158,.046,neon,luminous)
+  band(.213,.154,.024,ion,luminous)
+  for(const s of both){
+   soft(o,iron,.29,0,s*.134,.243,.135,.086).rotation.y=s*.28
+   box(o,ion,.283,0,s*.134,.157,.14,.025,luminous).rotation.y=s*.28
+  }
+  bladeProfile(o,[[.23,-.127,.05,.126],[.52,-.14,.063,.145],[1.31,-.14,.063,.145],
+   [1.53,-.104,-.037,.05],[1.61,-.1,-.1,-.1]],neon,ion,true)
+  box(o,0xffedfd,.847,0,-.055,1.22,.051,.039,luminous)
+ }
+ return o
+}
+
+function bladeRig(torso,suit,g){
+ const sheath=group(torso,-.68,.54,0),mount=group(torso,.35,.34,.3)
+ const hand=group(mount,.43,.052,0)
+ sheath.name='bladeSheath';mount.name='bladeMount';hand.name='bladeHand'
+ sheath.rotation.set(-.46,-1.76,-.37,'YZX')
+ const centers={knife:.425,machete:.525,katana:.686,plasma:.69}
+ for(const id of meleeOrder){
+  meleeBlade(sheath,id).position.x=-centers[id]
+  meleeBlade(hand,id)
+ }
+ // Open pack clips leave the blade silhouette and finish visible.
+ for(const side of both){
+  soft(torso,rubber,-.604,.54-side*.08,side*.19,.185,.116,.058)
+  box(torso,iron,-.711,.54-side*.08,side*.19,.047,.133,.058)
+ }
+ // The gun assembly includes both arms. Give the blade pose its own bent off hand.
+ const sleeves=group(torso)
+ rod(sleeves,suit,[0,.47,.29],[.35,.34,.3],.122,'fabric',.83)
+ oval(sleeves,suit,.35,.34,.3,.215,.215,.215,'fabric')
+ rod(mount,suit,[0,0,0],[.41,.052,0],.103,'fabric',.75)
+ oval(mount,ink,...hand.position.toArray(),.177,.186,.16,'fabric')
+ rod(mount,ink,[.288,.036,0],[.34,.043,0],.092)
+ rod(sleeves,suit,[0,.47,-.29],[.056,.14,-.395],.12,'fabric',.86)
+ rod(sleeves,suit,[.056,.14,-.395],[.334,.284,-.272],.1,'fabric',.72)
+ oval(sleeves,ink,.334,.284,-.272,.162,.159,.153,'fabric')
+ let equipped
+ return stride=>{
+  const id=g.save.melee,swing=g.meleeSwing>0,drawn=swing||g.holstered
+  if(id!==equipped){
+   for(let i=0;i<meleeOrder.length;i++)sheath.children[i].visible=hand.children[i].visible=meleeOrder[i]===id
+   equipped=id
+  }
+  sheath.visible=!drawn
+  mount.visible=hand.visible=sleeves.visible=drawn
+  const t=swing?1-g.meleeSwing/g.meleeSwingMax:0
+  mount.rotation.y=swing?melees[id].arc*pi/180*.58*(2*(1-t)**3-1):-.19
+  mount.position.x=swing?.4+.055*Math.cos(pi*t):.35+.025*stride
+  mount.position.y=swing?.395-.09*t:.34+.04*stride
+  hand.rotation.y=swing?-.18*(1-t)**3:0
+  hand.rotation.z=swing?.08-.15*t:.2+.036*stride
+  hand.rotation.x=swing?-.12:.32
+  return drawn
+ }
+}
 const uniforms={
  hawk:[0x526b56,0x3a4643,0x8a8f73],bastion:[0x445264,0x3b5061,0x536375],
  viper:[0x232633,0x343743,0x181d29],pyro:[0x373337,0x2d3036,0x3c3c42],
@@ -528,6 +650,8 @@ export function soldier(parent,u,g){
    oval(hand,ink,...wrist,.154,.16,.154,'fabric')
   }
  }
+ const poseBlade=me?bladeRig(torso,suit,g):null
+ if(me)weaponMount.visible=!poseBlade(0)
  if(boss)halo(base,0xff792e,.04,1.16,.048)
  if(g.map.biome==='night'){
   const rim=me?cyan:boss?amber:0xff6149
@@ -566,7 +690,7 @@ export function soldier(parent,u,g){
   const dx=(u.x-lastX)/M,dz=(u.y-lastY)/M
   lastX=u.x;lastY=u.y
   if(!base.visible)return
-  base.position.copy(to3(u))
+  base.position.set(u.x/M,0,u.y/M)
   const roll=me&&g.dash?1-g.dash/.23:0
   const yaw=roll?Math.atan2(g.dir.y,g.dir.x):u.a
   base.rotation.y=-yaw
@@ -586,13 +710,14 @@ export function soldier(parent,u,g){
   for(const key in weapons)weapons[key].hand.visible=key===id
   const reload=me&&g.reload?Math.sin(pi*g.reload/g.reloadTime):0
   const kick=u.kick||0
+  if(poseBlade)weaponMount.visible=!poseBlade(stride)
   weaponMount.rotation.y=me&&g.holstered?.44:0
   weaponMount.rotation.x=reload*1.1
   weaponMount.rotation.z=(me&&g.holstered?-.82:0)+kick*.013-reload*.62-1.11*Math.sin(roll*pi)
   weaponMount.position.x=-kick*.017
   w.mag.position.y=-.068+reload*(id==='p90'?.28:-.37)
   base.traverse(o=>{if(o.isMesh)o.flash=u.flash>0&&!g.save.reduce})
-  return u.hp?w.emitter:null
+  return u.hp&&weaponMount.visible?w.emitter:null
  }
 }
 

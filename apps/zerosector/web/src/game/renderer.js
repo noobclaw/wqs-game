@@ -8,14 +8,14 @@ import {value} from '../core/inventory.js'
 import {floor} from './terrain.js'
 import {sprite,shade,path,ring,label,lime,mint,red} from './paint.js'
 import {effects,smoke,skin,casing,landing,lock} from './effects.js'
-export function plate(c,x,y,w,h,color){
+export function plate(c,x,y,w,h,color,border){
  c.save()
  const g=c.createLinearGradient(x,y,x+w*.32,y+h)
  g.addColorStop(0,'#30414de8');g.addColorStop(.53,'#12212be9');g.addColorStop(1,'#0a131adc')
  c.fillStyle=color||g
  const k=Math.min(9,h*.22)
  c.beginPath();c.moveTo(x+k,y);c.lineTo(x+w,y);c.lineTo(x+w,y+h-k);c.lineTo(x+w-k,y+h);c.lineTo(x,y+h);c.lineTo(x,y+k);c.closePath();c.fill()
- c.strokeStyle='#b1d1d63f';c.lineWidth=1;c.stroke()
+ c.strokeStyle=border||'#b1d1d63f';c.lineWidth=border?2:1;c.stroke()
  c.fillStyle='#f1f9ff52';c.fillRect(x+k,y,w-k,1)
  c.restore()
 }
@@ -175,11 +175,14 @@ export class Renderer{
    }
    if(f.type==='overload')ring(c,f.x,f.y,260*(1-fade),'#ffd456',6)
    if(f.type==='slash'){
-    c.save();c.shadowColor=f.color;c.shadowBlur=15;c.globalAlpha=fade
-    const a=f.a+.64*(.5-fade),span=f.arc*Math.PI/360
-    for(let j=0;j<24;j++){
-     const start=a-span+j*span/12
-     ring(c,f.x,f.y,f.range*(1-.27*fade),f.color,1+9*Math.sin(j*Math.PI/24),start,start+span/12+.01)
+    c.save();c.shadowColor=f.color;c.shadowBlur=g.save.reduce?0:12;c.globalAlpha=fade
+    const span=f.arc*Math.PI/360,a=f.a+span*.3*(1-2*fade**3),r=f.range*(1-.17*fade**3)
+    for(const core of [false,true]){
+     for(let j=0;j<32;j++){
+      const start=a-span+j*span/16,taper=Math.sin((j+.5)*Math.PI/32)
+      ring(c,f.x,f.y,r*(1-.115*taper),core?'#eaffff':f.color,1+r*(core?.063:.25)*taper,start,start+span/16+.01)
+     }
+     c.shadowBlur=0
     }
     c.restore()
    }
@@ -272,7 +275,7 @@ export class Renderer{
   plate(c,0,0,208,174,'#0a1822ef')
   c.fillStyle=mint;c.fillRect(0,7,3,20)
   txt(tr('实时弹道遥测','BALLISTICS TELEMETRY'),12,17,13,mint)
-  if(g.save.lang!=='en')txt('BALLISTICS TELEMETRY',198,17,9,'#97baba','right')
+  if(g.save.lang!=='en')txt('TELEMETRY',198,17,9,'#97baba','right')
   const metrics=[
    [tr('实时 DPS','Live DPS'),stats.dps,mint],[tr('峰值 DPS','Peak DPS'),stats.peakDps,lime],
    [tr('末次伤害','Last hit'),stats.lastHit],[tr('击破 TTK','Break TTK'),stats.lastTtk?stats.lastTtk.toFixed(2)+'s':'—','#ffcd62'],
@@ -392,9 +395,19 @@ export class Renderer{
   c.restore()
   panel(true)
   const blade=melees[s.melee],supply=n=>g.isRange?'∞':n
-  plate(c,w-251,h-149,233,26)
-  txt('X   '+tr(...blade.name),w-237,h-136,13,blade.color)
-  txt(g.meleeCool?g.meleeCool.toFixed(1)+'s':tr('就绪','READY'),w-30,h-136,12,g.meleeCool?'#ffba52':lime,'right')
+  plate(c,w-251,h-157,233,34,null,g.meleeSwing>0||g.holstered?blade.color:null)
+  sprite(c,'melee_'+s.melee,w-226,h-140,32,32)
+  c.fillStyle='#091319';c.fillRect(w-206,h-149,19,19)
+  c.strokeStyle=blade.color;c.strokeRect(w-205.5,h-148.5,18,18)
+  c.font='700 13px Arial';c.textAlign='left';c.textBaseline='alphabetic'
+  c.fillStyle=blade.color;c.fillText('X ',w-201,h-136)
+  txt(tr(...blade.name),w-182,h-140,s.lang==='en'?11:13,blade.color)
+  txt(g.meleeCool?g.meleeCool.toFixed(2)+'s':tr('就绪','READY'),w-29,h-140,12,g.meleeCool?'#ffba52':lime,'right')
+  if(g.meleeCool){
+   c.save();c.shadowColor=c.fillStyle=blade.color;c.shadowBlur=s.reduce?0:6
+   c.fillRect(w-206,h-127,176*(1-g.meleeCool/blade.cd),2)
+   c.restore()
+  }
   plate(c,w-251,h-117,233,99)
   const gun=g.stats
   txt((g.gun===s.sidearm?'2   ':'1   ')+gun.name,w-237,h-100,14,lime)

@@ -39,11 +39,11 @@ const pi=Math.PI,tau=2*pi,cyan=0x5aeaff,amber=0xff9c35,ice=0xd7fcff,emerald=0x25
 const rand=()=>Math.random()-.5
 const up=new T.Vector3(0,1,0),vec=new T.Vector3()
 // A tapered ribbon in the horizontal plane, oriented along the swing bearing.
-function crescent(degrees){
+function crescent(degrees,width){
  const geo=new T.BufferGeometry(),vertices=[],indices=[]
  for(let i=0;i<=48;i++){
   const q=i/48,a=(q-.5)*degrees*pi/180
-  for(const r of [1,1-.16*Math.sin(pi*q)])vertices.push(r*Math.cos(a),0,r*Math.sin(a))
+  for(const r of [1,1-width*Math.sin(pi*q)])vertices.push(r*Math.cos(a),0,r*Math.sin(a))
   const k=i*2
   if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
  }
@@ -52,7 +52,9 @@ function crescent(degrees){
  return geo
 }
 const geo={
- ...Object.fromEntries(Object.values(melees).map(({arc})=>['crescent'+arc,crescent(arc)])),
+ ...Object.fromEntries(Object.values(melees).flatMap(({arc})=>[
+  ['crescent'+arc,crescent(arc,.255)],['slashCore'+arc,crescent(arc,.065)]
+ ])),
  orb:new T.OctahedronGeometry(1),
  ball:new T.SphereGeometry(1,12,8),dome:new T.SphereGeometry(1,36,16,0,tau,0,pi/2),
  cube:new T.BoxGeometry(),quad:new T.PlaneGeometry(),ring:new T.TorusGeometry(1,.021,5,48),
@@ -96,6 +98,7 @@ export class CombatFX{
   this.types={
    glow:new T.MeshBasicMaterial({map:maps.glow}),
    flare:new T.MeshBasicMaterial({map:maps.flare}),
+   slash:new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false}),
    energy:new T.MeshBasicMaterial(),through:new T.MeshBasicMaterial({depthTest:false}),
    shield:new T.MeshBasicMaterial({map:maps.shield}),
    smoke:new T.MeshLambertMaterial(),
@@ -104,7 +107,7 @@ export class CombatFX{
   for(const [k,m] of Object.entries(this.types)){
    if(k==='solid')continue
    m.transparent=true;m.depthWrite=false
-   if(k!=='smoke'&&k!=='dust'){
+   if(k!=='smoke'&&k!=='dust'&&k!=='slash'){
     m.blending=T.AdditiveBlending;m.toneMapped=false;m.side=T.DoubleSide
    }
   }
@@ -154,9 +157,9 @@ export class CombatFX{
   const m=this.mesh(shape,kind,p,c,a,r)
   m.rotation.x=-pi/2;return m
  }
- light(p,power,range=10){
+ light(p,power,range=10,color=0xff8424){
   const l=this.lights[this.lightCount++%this.lights.length]
-  l.intensity=power*this.flashScale;l.distance=range;l.position.copy(p)
+  l.color.set(color);l.intensity=power*this.flashScale;l.distance=range;l.position.copy(p)
  }
  spray(p,count,color,type='spark',a=0,spread=tau,speed=5){
   for(let i=0;i<count;i++){
@@ -215,11 +218,24 @@ export class CombatFX{
   if(first)this.seen.add(f)
   switch(f.type){
    case 'slash':{
-    const r=f.range/M*(1-.27*fade),sweep=a+.64*(k-.5)
-    const blade=this.mesh('crescent'+f.arc,'energy',p,f.color,fade,r)
-    blade.rotation.y=-sweep
-    this.mesh('crescent'+f.arc,'energy',p,ice,fade*.77,r*.98).rotation.y=-sweep-.035
-    this.glow(p.addScaledVector(dir,r),f.color,2.1,fade*.8)
+    const r=f.range/M*(1-.17*fade**3),arc=f.arc*pi/180,sweep=a+arc*.15*(1-2*fade**3)
+    const shape='crescent'+f.arc
+    // Normal blending preserves the outer silhouette on sunlit concrete.
+    const rim=this.mesh(shape,'slash',p,f.color,fade*.92,r)
+    rim.rotation.y=-sweep;rim.renderOrder=1
+    this.mesh(shape,'energy',p,f.color,fade*.48,r*.97).rotation.y=-sweep
+    this.mesh(shape,'energy',p,f.color,fade*.24,r*.83).rotation.y=-sweep+.13
+    this.mesh('slashCore'+f.arc,'energy',p,ice,Math.sqrt(fade),r*.94).rotation.y=-sweep
+    if(first){
+     for(let i=0;i<7;i++){
+      const bearing=a+arc*(i/7-.5)
+      vec.set(p.x+.8*r*Math.cos(bearing),p.y,p.z+.8*r*Math.sin(bearing))
+      this.spray(vec,2,i%2?ice:f.color,'spark',bearing,.48,3.4)
+     }
+    }
+    p.addScaledVector(dir,r*.89)
+    this.glow(p,f.color,2.4,fade*.75)
+    if(f.id==='plasma'||f.id==='katana')this.light(p,18*fade**3,5,f.color)
     break
    }
    case 'overload':

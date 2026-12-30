@@ -50,6 +50,8 @@ export class Raid{
   this.shield=this.empCooldown=0
   this.fireZones=[];this.beacons=[];this.strikes=[]
   this.cloak=this.overdrive=this.overheal=this.bulletTime=this.ultCool=this.brace=this.rush=0
+  this.meleeSwing=0
+  this.meleeSwingMax=.28
   this.holstered=false
   this.bleed=0
   this.stormState='clear'
@@ -365,9 +367,10 @@ export class Raid{
   const p=this.p,id=this.save.melee,w=melees[id],ambush=this.cloak>0
   this.cancelHeal()
   this.meleeCool=w.cd
+  this.meleeSwing=this.meleeSwingMax
   if(ambush){this.cloak=0;this.effect('ambush',p,.52)}
   this.sound.slash?.(id)
-  this.effect('slash',p,.22,{a:p.a,range:w.range,arc:w.arc,color:w.color,id})
+  this.effect('slash',p,.30,{a:p.a,range:w.range,arc:w.arc,color:w.color,id})
   const reaches=u=>dist(p,u)<=w.range&&Math.cos(angle(p,u)-p.a)>=Math.cos(w.arc*Math.PI/360)-1e-9&&clear(this,p,u,false)
   for(const u of this.enemies)if(u.hp&&reaches(u)){
    const backstab=ambush||Math.cos(angle(u,p)-u.a)<-.25
@@ -920,7 +923,7 @@ export class Raid{
   if(this.isRange)this.updateRange(dt)
   const p=this.p,s=this.save
   const enemyDt=dt-.7*Math.min(dt,this.bulletTime)
-  for(const k of ['meleeCool','empSlow','streakTimer','cool','buff','ultCool','shield','empCooldown','brace','cloak','overdrive','bulletTime','rush']){
+  for(const k of ['meleeCool','meleeSwing','empSlow','streakTimer','cool','buff','ultCool','shield','empCooldown','brace','cloak','overdrive','bulletTime','rush']){
    this[k]=this[k]<=dt+1e-9?0:this[k]-dt
   }
   this.updateRewards(dt)
