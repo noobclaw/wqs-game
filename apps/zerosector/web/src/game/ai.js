@@ -1,6 +1,8 @@
 import {dist,angle} from '../core/combat.js'
 import {slide,blocked} from '../core/map.js'
 import {clear} from './vision.js'
+import {bossIntervals,clusterStrike} from '../core/bosses.js'
+import {openPoint} from '../core/save.js'
 import {maps} from '../core/maps.js'
 export function squad(map=maps.dam){
  const diff=(map.stage-1)/14
@@ -39,7 +41,7 @@ function route(map,u,t){
  return path
 }
 export function alert(g,p,range){
- for(const u of g.enemies)if(u.hp&&u!==p&&dist(p,u)<range&&u.team!==p.team){
+ for(const u of g.enemies)if(!u.isDummy&&u.hp&&u!==p&&dist(p,u)<range&&u.team!==p.team){
   // Keep the insertion sentry on watch during distant NPC firefights.
   if(!u.index&&g.clock<6&&p!==g.p&&dist(u,g.p)>415)continue
   u.heard={x:p.x,y:p.y};u.focus=5
@@ -50,7 +52,70 @@ export function patrol(u,map=maps.dam){
  if(dist(u,loop[u.way])<38)u.way=(u.way+1)%loop.length
  return loop[u.way]
 }
+function overload(g,u,t){
+ u.phase2=true
+ u.armor=Math.min(u.maxArmor+120,u.armor+120)
+ g.effect('overload',u,.9)
+ g.notice('⚠ ZERO PRIME 进入二阶段过载 · 召唤精锐增援！','⚠ ZERO PRIME · Phase II overload · Elite escorts inbound!')
+ g.sound.gold()
+ for(const side of [-1,1]){
+  const point=openPoint(g.map,u.x+side*78,u.y+38,(x,y)=>!blocked(g.map,x,y)&&
+   [g.p,...g.enemies].every(v=>!v.hp||dist({x,y},v)>42))
+  const [escort]=squad({...g.map,squad:[{...point,type:'elite'}]})
+  g.enemies.push({...escort,index:g.enemies.length,focus:5,heard:{x:t.x,y:t.y}})
+ }
+ for(const {dx,dy,delay} of clusterStrike)g.hostileStrike(u,{x:t.x+dx,y:t.y+dy},'cluster',delay,95)
+}
+// Freeze the bearing so a sidestep can dodge the shot. Cover cancels the lock.
+export function bossAction(g,u,dt){
+ const type=g.bossArchetype,t=u.target
+ if(g.clock<6||!t?.hp||t===g.p&&g.cloak||!clear(g,u,t)){
+  u.sniperLock=0
+  return false
+ }
+ if(type==='apex'){
+  if(!u.phase2&&u.hp<=.55*u.max)overload(g,u,t)
+  return false
+ }
+ if(u.sniperLock>0){
+  u.sniperLock-=dt
+  if(u.sniperLock<=1e-9){
+   u.sniperLock=0
+   g.fire(u,'sr',u.sniperAngle,0,true)
+   u.cd=.85
+  }
+  return true
+ }
+ const interval=bossIntervals[type]
+ if(g.clock+1e-9<(u.nextSpecial??interval))return false
+ u.nextSpecial=g.clock+interval
+ const a=angle(u,t)
+ switch(type){
+  case 'juggernaut':
+   u.bossShield=3.2
+   g.hostileStrike(u,t,'frag',1.1,108)
+   break
+  case 'marksman':
+   u.sniperLock=1;u.a=u.sniperAngle=a
+   g.sound.tone(425,1,.1,1280)
+   return true
+  case 'pyro':
+   g.fireZones.push({x:t.x,y:t.y,t:4.5,radius:92,ticks:0,hostile:u})
+   g.hostileStrike(u,t,'mortar',1.1,92)
+   break
+  case 'tech':{
+   g.hostileStrike(u,u,'emp',.85,210)
+   const side=(u.flankSide=-(u.flankSide||1)),dx=-Math.sin(a)*side,dy=Math.cos(a)*side
+   const sign=blocked(g.map,u.x+dx*24,u.y+dy*24)?-1:1
+   for(let i=0;i<16;i++)slide(g.map,u,dx*sign*7,dy*sign*7)
+   break
+  }
+ }
+ return false
+}
 export function think(g,u,dt,elapsed=dt){
+ if(u.isDummy)return
+ if(u.bossShield>0)u.bossShield=Math.max(0,u.bossShield-elapsed)
  if(u.stun>0){
   u.stun=Math.max(0,u.stun-elapsed)
   if(u.stun<1e-9)u.stun=0
@@ -98,6 +163,7 @@ export function think(g,u,dt,elapsed=dt){
   else u.path=[]
  }
  const t=u.target
+ if(boss&&bossAction(g,u,elapsed))return
  if(t?.hp&&clear(g,u,t)){
   u.a=angle(u,t)
   if(u.cd<=0){

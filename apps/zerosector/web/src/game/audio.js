@@ -229,6 +229,17 @@ export class AudioDesk{
   if(id==='sr')this.play('cannon_03',.33*v,.8,.7)
   if(id==='m4')this.play('shot_01',.22*v,1.18,.13)
  }
+ slash(id){
+  if(!this.ctx||this.silent)return
+  const plasma=id==='plasma',pitch=({knife:1550,machete:860,katana:2030,plasma:720})[id]
+  this.hiss(this.fx,this.ctx.currentTime,.21,.48,'bandpass',pitch,1.6)
+  this.tone(pitch,.16,.085,plasma?94:pitch*.61)
+  this.tone(pitch*1.7,.19,.05,plasma?2600:pitch*1.64,.037)
+ }
+ streakSound(n){
+  const start=360+78*n
+  for(let i=0;i<n;i++)this.tone(start*(1+i*.25),.17,.075,start*(1.15+i*.25),i*.055)
+ }
  heart(){this.tone(95,.26,.42,42);this.tone(74,.21,.29,39,.2)}
  gold(){[82.41,329.63,493.88,659.25,987.77].forEach((f,i)=>this.tone(f,1.7,.32/(i+1),f,i*.075))}
  alarm(){this.tone(480,.47,.16,930);this.tone(930,.27,.13,480,.45)}

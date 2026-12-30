@@ -11,6 +11,31 @@
  <canvas id="field3d" hidden></canvas>
  <canvas id="hud2d" aria-hidden="true" hidden></canvas>
  <div id="graphics" role="status" hidden></div>
+ <div id="range-bar" hidden>
+  <select data-range="gun" aria-label="枪械 / Firearm"></select>
+  <select data-range="op" aria-label="干员 / Operator"></select>
+  <select data-range="melee" aria-label="近战 / Melee"></select>
+  <button data-act="range-reset">重置靶人 (T)</button>
+  <button data-act="range-exit">退出靶场 (ESC)</button>
+ </div>
+ <div id="touch-hud" hidden>
+  <div id="stick-move" class="stick" aria-label="移动 / Move"><span></span></div>
+  <div id="stick-aim" class="stick" aria-label="瞄准开火 / Aim and fire"><span></span></div>
+  <div class="touch-actions left">
+   <button data-touch="Swap" aria-label="换枪 / Swap">1⇄2</button>
+   <button data-touch="Digit3" aria-label="医疗 / Heal">3</button>
+   <button data-touch="KeyE" aria-label="烟雾 / Smoke">E</button>
+   <button data-touch="KeyG" aria-label="破片 / Frag">G</button>
+   <button data-touch="KeyF" aria-label="交互 / Interact">F</button>
+  </div>
+  <div class="touch-actions right">
+   <button data-touch="KeyQ" aria-label="战术 / Tactical">Q</button>
+   <button data-touch="KeyV" aria-label="终极 / Ultimate">V</button>
+   <button data-touch="KeyX" aria-label="近战 / Melee">X</button>
+   <button data-touch="KeyR" aria-label="换弹 / Reload">R</button>
+   <button data-touch="Space" aria-label="闪避 / Dash">»</button>
+  </div>
+ </div>
  <main id="base"></main>
  <section id="radio" hidden><span></span><button data-act="skip"></button></section>
  <button id="prompt" data-act="interact" hidden></button>

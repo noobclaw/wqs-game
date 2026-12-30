@@ -29,7 +29,7 @@ rows = [r for r in rows if r["filename"] not in vendor]
 assert disk == set(files.values()) == {r["filename"] for r in rows}
 assert len(rows) == len(disk) == len(files)
 pbr = {name for name in disk if name.startswith("pbr/")}
-assert len(pbr) == 113
+assert len(pbr) == 117
 for row in rows:
     original = row["filename"] in pbr
     assert row["license"] == ("Original (Studio PBR)" if original else "CC0 1.0") and row["attribution_required"] == "No"

@@ -1,8 +1,8 @@
 import * as T from '../../vendor/three.module.min.js'
 import {RoomEnvironment} from '../../vendor/RoomEnvironment.js'
 import {trails,crossings,roofSymbols} from './terrain.js'
-import {Renderer,plate} from './renderer.js'
-import {battlefield,droppedBag} from './models3d.js'
+import {Renderer,plate,rangeMarkings} from './renderer.js'
+import {battlefield,droppedBag,soldier} from './models3d.js'
 import {finish,sharedFinish} from './textures3d.js'
 import {CombatFX} from './vfx3d.js'
 import {M,barrelY,aimPlane,makeCamera,to3} from './space3d.js'
@@ -65,6 +65,186 @@ export function createView(field,hud,status){
  })
  return view
 }
+// Reinforcements spawn after the battlefield's instance buffers have been built.
+// Apply their per-part tints locally without changing the shared studio materials.
+function escortModel(scene,u,g){
+ const group=new T.Group(),animate=soldier(group,u,g)
+ const parts=[]
+ group.traverse(o=>{
+  if(!o.isMesh)return
+  o.material=o.material.clone()
+  o.castShadow=o.receiveShadow=!o.material.isMeshBasicMaterial
+  parts.push(o)
+ })
+ scene.add(group)
+ return dt=>{
+  animate(dt)
+  for(const o of parts){
+   if(o.flash)o.material.color.setRGB(8,8,8)
+   else o.material.color.copy(o.tint)
+  }
+ }
+}
+// Keep the indoor set independent of campaign buildings, extraction rigs and NPC death poses.
+// Group repeated parts into instance buffers. Only the operator buffer changes on a loadout swap.
+function rangeBatch(scene,source,name){
+ const root=new T.Group(),bins=new Map()
+ root.name=name;scene.add(root)
+ source.traverse(o=>{
+  if(!o.isMesh)return
+  const key=o.geometry.id+'/'+o.material.id
+  if(!bins.has(key))bins.set(key,[])
+  bins.get(key).push(o)
+ })
+ for(const parts of bins.values()){
+  const {geometry,material}=parts[0]
+  const mesh=new T.InstancedMesh(geometry,material,parts.length)
+  mesh.frustumCulled=false
+  mesh.castShadow=mesh.receiveShadow=!material.isMeshBasicMaterial
+  root.add(mesh)
+  for(const part of parts)part.batch=mesh
+ }
+ const white=new T.Color(6,6,6)
+ return {
+  update(){
+   for(const mesh of root.children)mesh.count=0
+   source.updateMatrixWorld(true)
+   source.traverseVisible(o=>{
+    if(!o.isMesh)return
+    const mesh=o.batch,i=mesh.count++
+    mesh.setMatrixAt(i,o.matrixWorld)
+    mesh.setColorAt(i,o.flash?white:o.tint)
+   })
+   for(const mesh of root.children){
+    mesh.visible=mesh.count>0
+    mesh.instanceMatrix.needsUpdate=true
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+   }
+  },
+  remove(){
+   scene.remove(root)
+   for(const mesh of root.children){
+    mesh.dispose()
+    if(mesh.material.userData.cloak)mesh.material.dispose()
+   }
+  }
+ }
+}
+
+function rangeModels(scene,g){
+ const fixed=new T.Group(),moving=new T.Group()
+ const cube=new T.BoxGeometry(),drum=new T.CylinderGeometry(.54,.54,1,24)
+ const disc=new T.CircleGeometry(1,32),bag=new T.CapsuleGeometry(.42,.85,4,8)
+ const glow=new T.MeshBasicMaterial({toneMapped:false}),steel=finish('steel')
+ const dark=0x283949,ice=0x82ecff,gold=0xffbb41
+ function part(parent,geometry,mat,color,x,y,z,w,h,d){
+  const o=new T.Mesh(geometry,mat)
+  o.position.set(x,y,z);o.scale.set(w,h,d);o.tint=new T.Color(color)
+  parent.add(o)
+  return o
+ }
+ const box=(parent,...args)=>part(parent,cube,...args)
+ const site=g.map.sites[0]
+ const center=(site.x+site.w/2)/M
+ box(fixed,finish('rib',14,12),0x223443,center,-.65,30,92,.5,64)
+ box(fixed,finish('concrete',10,6),0xb4c7d8,center,-.21,30,site.w/M,.42,site.h/M)
+ const canvas=document.createElement('canvas')
+ canvas.width=site.w;canvas.height=site.h
+ const c=canvas.getContext('2d')
+ c.translate(-site.x,-site.y);rangeMarkings(c)
+ const map=new T.CanvasTexture(canvas)
+ map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const paint=new T.Mesh(new T.PlaneGeometry(site.w/M,site.h/M),
+  new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
+ paint.name='surfaceWear';paint.position.set(center,.007,30);paint.rotation.x=-Math.PI/2
+ scene.add(paint)
+ for(const side of [-1,1]){
+  const z=30+side*12.1
+  box(fixed,steel,dark,center,-.09,z,38,.58,.78)
+  for(let x=16;x<52;x+=4){
+   box(fixed,finish('hazard'),0xffffff,x,.22,z,2,.07,.53)
+   box(fixed,glow,ice,x+1.8,.22,z,1.2,.07,.12)
+  }
+ }
+ // Painted distance ticks, firing line and recessed track guides.
+ for(const y of [650,921,1000,1270]){
+  box(fixed,steel,dark,1190/M,.009,y/M,25,.016,.16)
+  box(fixed,glow,gold,1190/M,.02,y/M,25,.01,.034)
+  for(let x=820;x<1590;x+=40)box(fixed,glow,0xc8dbda,x/M,.021,y/M+.18,.045,.01,x%200===20?.52:.22)
+ }
+ for(const x of [800,810])box(fixed,glow,gold,x/M,.025,30,.08,.01,19)
+ for(const b of g.map.blocks){
+  const x=b.x/M,z=b.y/M,w=b.w/M,d=b.h/M
+  if(b.s==='trenchSandbag'){
+   for(let row=0;row<4;row++)for(let i=0;i<4;i++){
+    const o=part(fixed,bag,finish('fabric'),row%2?0xb09e75:0x938967,x,.17+row*.33,z-2.3+1.41*i+row%2*.39,1.24,.86,.48)
+    o.rotation.x=Math.PI/2
+   }
+   continue
+  }
+  const booth=b.w===166,h=booth?1.23:z>40?1.35:2.95
+  box(fixed,finish('wall',Math.max(1,w/4),1),0x8998a3,x,h/2,z,w,h,d)
+  box(fixed,steel,dark,x,h,z,w+.08,.15,d+.08)
+  box(fixed,glow,booth?gold:ice,x,h+.08,z,w>d?w-.2:.09,.015,w>d?.09:d-.2)
+  for(let a=1;a<Math.max(w,d);a+=3){
+   box(fixed,steel,dark,w>d?x-w/2+a:x,h*.5,w>d?z:z-d/2+a,w>d?.23:w+.09,h,d>w?.23:d+.09)
+  }
+ }
+ for(const [x,y] of [[980,815],[1140,1120],[1390,960]]){
+  const light=new T.SpotLight(0xebfaff,118,13,.66,.58)
+  light.target.position.set(x/M,0,y/M)
+  light.position.copy(light.target.position).add(new T.Vector3(-1,7,1))
+  scene.add(light,light.target)
+ }
+ rangeBatch(scene,fixed,'range-hall').update()
+ const barrels=g.map.barrels.map(b=>{
+  const o=new T.Group()
+  o.position.copy(to3(b));moving.add(o)
+  part(o,drum,steel,0xde351b,0,.67,0,1,1.34,1)
+  for(const y of [.08,.41,.97,1.32])part(o,drum,steel,dark,0,y,0,1.04,.06,1.04)
+  part(o,drum,glow,gold,0,.7,0,1.01,.12,1.01)
+  return ()=>o.visible=!b.dead
+ })
+ const targets=g.enemies.map(u=>{
+  const o=new T.Group(),plate=new T.Group()
+  moving.add(o);o.position.copy(to3(u));o.add(plate)
+  const tint=u.level>=6?0xff7951:u.level===4?gold:u.level?ice:0xd9e8e9
+  part(o,drum,steel,dark,0,.09,0,1.32,.18,1.32)
+  part(o,drum,glow,tint,0,.16,0,1.33,.035,1.33)
+  box(o,steel,dark,0,.52,0,.17,.83,.2)
+  plate.rotation.y=-.7
+  box(plate,steel,dark,0,1.19,0,.91,1.04,.26)
+  box(plate,steel,0xd8e0d9,0,1.92,0,.43,.46,.3)
+  box(plate,glow,tint,0,1.97,.16,.38,.084,.03)
+  for(const side of [-1,1])box(plate,steel,tint,side*.5,1.46,0,.18,.49,.35)
+  for(const [i,r] of [.365,.275,.165,.084].entries())
+   part(plate,disc,glow,i%2?0xff432a:0xfff4cd,0,1.25,.14+i*.006,r,r,1)
+  return ()=>{
+   plate.visible=!!u.hp
+   plate.rotation.x=u.flash>0?-.18:0
+   plate.traverse(o=>{if(o.isMesh)o.flash=u.flash>0&&!g.save.reduce})
+  }
+ })
+ const fixtures=rangeBatch(scene,moving,'range-targets')
+ let rig,animate,loadout
+ return dt=>{
+  const key=[g.save.op,g.save.gun,g.save.sidearm].join('/')
+  if(loadout!==key){
+   rig?.remove()
+   const parts=new T.Group()
+   animate=soldier(parts,g.p,g)
+   rig=rangeBatch(scene,parts,'range-operator')
+   loadout=key
+  }
+  for(const update of barrels)update()
+  for(const update of targets)update()
+  fixtures.update()
+  const emitter=animate(dt)
+  rig.update()
+  return emitter?.getWorldPosition(new T.Vector3())
+ }
+}
+
 export class TacticalView extends Renderer{
  constructor(hud,renderer){
   super(hud)
@@ -86,6 +266,11 @@ export class TacticalView extends Renderer{
   this.renderer.setPixelRatio(this.d);this.renderer.setSize(this.w,this.h,false)
   this.eye.aspect=this.w/this.h;this.eye.updateProjectionMatrix()
  }
+ endRange(){
+  if(!this.raid?.isRange)return
+  dispose(this.scene)
+  this.scene=this.sun=this.models=this.raid=this.fx=null
+ }
  begin(g){
   dispose(this.scene)
   const scene=this.scene=new T.Scene()
@@ -101,7 +286,9 @@ export class TacticalView extends Renderer{
   sun.shadow.bias=-.0004;sun.shadow.normalBias=.03
   scene.add(sun,sun.target,new T.HemisphereLight(theme.hemiSky,theme.hemiGround,theme.hemiIntensity))
   g.spatialEffects=true
-  this.models=battlefield(scene,g);this.fx=new CombatFX(scene,g.map.exits)
+  this.initialUnits=g.enemies.length
+  this.escorts=[]
+  this.models=g.isRange?rangeModels(scene,g):battlefield(scene,g);this.fx=new CombatFX(scene,g.map.exits)
   // Thin just the canopy pixels between the lens and the operator. Keep tree
   // shadows, distant foliage and the actual trunk collision footprint intact.
   const hero=this.heroView=new T.Vector3()
@@ -132,8 +319,10 @@ export class TacticalView extends Renderer{
    o.material=foreground.get(o.material)
   })
   this.bags=[];this.nextBox=g.map.boxes.length;this.raid=g
-  this.mini=minimap(g.map)
+  this.mini=g.isRange?null:minimap(g.map)
   this.clock=g.clock;this.focus.copy(to3(g.p))
+  if(g.isRange)this.focus.x+=5
+  this.eye.zoom=this.zoomFor(g);this.eye.updateProjectionMatrix()
   this.eye.position.copy(this.focus).add(offset);this.eye.lookAt(this.focus);this.eye.updateMatrixWorld()
  }
  project(p,height=0){
@@ -141,17 +330,21 @@ export class TacticalView extends Renderer{
   return [(1+v.x)*this.w*.5,(1-v.y)*this.h*.5]
  }
  anchor(p){return this.project(p,barrelY)}
+ zoomFor(g){
+  return g.cameraZoom*(g.isRange?Math.min(.81,this.w/this.h*.30):1)
+ }
  aim(g,m){
-  if(!this.scene||g.overlay)return
+  if(!this.scene||g.overlay||g.touchAim)return
   g.aimPoint=aimPlane(this.eye,m,this.w,this.h)
   g.p.a=angle(g.p,g.aimPoint);g.aimDistance=dist(g.p,g.aimPoint)
  }
  camera(g,m,dt){
   if(this.raid!==g)this.begin(g)
-  const zoom=g.cameraZoom
+  const zoom=this.zoomFor(g)
   if(this.eye.zoom!==zoom){this.eye.zoom=zoom;this.eye.updateProjectionMatrix()}
-  const p=g.p,lead=to3(aimPlane(this.eye,m,this.w,this.h)).sub(to3(p))
-  lead.multiplyScalar(.226).clampLength(0,2.8)
+  const p=g.p,lead=g.touchAim?new T.Vector3(g.touchAim.x*2,0,g.touchAim.y*2):
+   to3(aimPlane(this.eye,m,this.w,this.h)).sub(to3(p)).multiplyScalar(.226).clampLength(0,2.8)
+  if(g.isRange)lead.multiplyScalar(.45).add(new T.Vector3(4.1,0,0))
   this.focus.lerp(to3(p).add(lead),1-Math.exp(-Math.min(dt,.18)*10))
   const target=this.focus.clone(),shake=g.save.reduce?0:g.shake*(1-.49*g.ads)/M
   const kick=g.kickAngle??p.a
@@ -168,6 +361,9 @@ export class TacticalView extends Renderer{
   this.clock=g.clock+deathTime
   this.heroView.copy(to3(g.p,1)).applyMatrix4(this.eye.matrixWorldInverse).negate()
   const emitter=this.models(dt,g.aimPoint,deathTime)
+  while(this.initialUnits+this.escorts.length<g.enemies.length)
+   this.escorts.push(escortModel(this.scene,g.enemies[this.initialUnits+this.escorts.length],g))
+  for(const update of this.escorts)update(dt)
   while(this.nextBox<g.map.boxes.length)this.bags.push(droppedBag(this.scene,g.map.boxes[this.nextBox++]))
   for(const update of this.bags)update(g,dt)
   this.fx.draw(g,this.eye,dt,emitter)
@@ -198,25 +394,27 @@ export class TacticalView extends Renderer{
    path(c,[[x,y-17],[x+17,y],[x,y+17],[x-17,y],[x,y-17]],col,1.8)
    tag(x+42,y,Math.round(dist(u,p)/M)+'m',col,11)
   }
-  for(const z of exits){
+  if(!g.isRange)for(const z of exits){
    const [x,y]=this.project(z,2.89)
    tag(x,y,z.id+'   '+tr(z.zh,z.en),z.id==='B'&&!g.ex.gate?red:mint,15)
   }
-  tag(...this.project(lever,2.43),'ϟ  '+tr(...names.lever)+'  B',g.ex.gate?mint:'#ffd467')
+  if(!g.isRange)tag(...this.project(lever,2.43),'ϟ  '+tr(...names.lever)+'  B',g.ex.gate?mint:'#ffd467')
   for(const b of g.map.boxes)if(['safe','weapon','airdrop'].includes(b.type)&&!b.opened&&b.reveal>t)lock(b,...this.project(b,1.22),'#ffcc57')
   for(const b of [g.corpse,g.airdrop])if(b&&(b.corpseGear||b.g.list.length)&&g.near!==b)
    tag(...this.project(b,2.15),tr(...names[b.type]),b===g.corpse?'#70efff':'#ffda69')
   for(const u of g.enemies){
    if(!u.hp)continue
    const boss=u.type==='boss'
-   if(u.reveal>t)lock(u,...this.project(u,1.26),red)
-   if(dist(p,u)>radius(g,angle(p,u))*g.sightScale||!clear(g,p,u))continue
-   const [x,y]=this.project(u,boss?2.52:2.2),width=boss?112:46
+   if(!u.isDummy&&u.reveal>t)lock(u,...this.project(u,1.26),red)
+   if(!u.isDummy&&(dist(p,u)>radius(g,angle(p,u))*g.sightScale||!clear(g,p,u)))continue
+   const [x,y]=this.project(u,boss?2.52:2.2),width=boss?112:u.isDummy&&w<950?32:46
    plate(c,x-width/2,y-5,width,6,'#181b20')
    c.fillStyle=red;c.fillRect(x-width/2,y-4,width*u.hp/u.max,4)
-   c.fillStyle='#72dafa';c.fillRect(x-width/2,y-8,width*Math.min(1,u.armor/(u.maxArmor||(boss?120:65))),2)
-   if(u.type!=='guard'||g.guide===2)tag(x,y-23,boss?tr(...bossName):tr(...names[u.type]),boss?'#ffb458':red)
+   c.fillStyle=u.phase2?'#ffcc51':'#72dafa';c.fillRect(x-width/2,y-8,width*Math.min(1,u.armor/(u.maxArmor||(boss?120:65))),2)
+   if(u.isDummy)this.tier(u,x,y)
+   else if(u.type!=='guard'||g.guide===2)tag(x,y-23,boss?tr(...bossName):tr(...names[u.type]),boss?'#ffb458':red)
   }
+  const timers=g.isRange?[]:null
   for(const f of g.fx){
    const k=1-f.t/f.max
    if(f.type==='noise'){
@@ -224,6 +422,20 @@ export class TacticalView extends Renderer{
    }
    if(f.type!=='number')continue
    const [x,y]=this.project(f,f.height||1.88)
+   if(f.ttk){
+    // Stack simultaneous collateral kills and clear the telemetry card on narrow displays.
+    const small=w<=900||h<=500
+    const tx=Math.min(w-(g.touchVisible&&small?168:52),x)
+    const top=tx>w-(small?210:280)?(small?150:202):78
+    let ty=Math.max(top,y-51-28*k)
+    while(timers.some(([a,b])=>Math.abs(tx-a)<98&&Math.abs(ty-b)<24))ty+=24
+    timers.push([tx,ty])
+    c.save();c.globalAlpha=Math.min(1,(1-k)*4)
+    plate(c,tx-46,ty-11,92,22,'#302617f5')
+    label(c,f.str,tx,ty,14,f.color)
+    c.restore()
+    continue
+   }
    c.save();c.translate(x+f.vx*k,y-13-f.row*23-42*k-14*Math.sin(Math.PI*k))
    const size=(f.big?23:16)*(1+Math.sin(Math.min(1,k*3)*Math.PI)*.27)
    c.globalAlpha=Math.min(1,(1-k)*4)
@@ -254,6 +466,10 @@ export class TacticalView extends Renderer{
   edge.addColorStop(0,'transparent')
   edge.addColorStop(1,alarm?'#08ef9aa6':g.hurt||p.hp<32?'#bf1624a6':'#08162583')
   c.fillStyle=edge;c.fillRect(0,0,w,h)
+  if(g.touchAim&&g.aimPoint){
+   const [x,y]=this.anchor(g.aimPoint)
+   mouse={x,y}
+  }
   this.hud(g,mouse,tr)
  }
 }

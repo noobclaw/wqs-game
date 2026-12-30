@@ -4,7 +4,7 @@ import {effectiveGun,grades} from '../core/combat.js'
 const image=(key,cls)=>`<img draggable="false" alt="" class="${cls}" src="${assetURL(key)}">`
 export function icon(id){
  if(id==='mark')return image('item_crest','emblem')
- if(id.startsWith('chip_'))return image(id,'art')
+ if(id.startsWith('chip_')||id.startsWith('melee_'))return image(id,'art')
  if(opById.has(id))return image('portrait_'+id,'portrait')
  return image((['armor','helmet','rig','pack','safe','med','smoke'].includes(id)?'gear_':'item_')+id,'art')
 }

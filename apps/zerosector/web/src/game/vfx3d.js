@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three.module.min.js'
+import {melees} from '../core/progression.js'
 import {guns} from '../core/combat.js'
 import {exits as defaultExits} from '../core/extraction.js'
 import {trace,shockRings} from './ballistics.js'
@@ -37,7 +38,22 @@ export function bounce(p,dt){
 const pi=Math.PI,tau=2*pi,cyan=0x5aeaff,amber=0xff9c35,ice=0xd7fcff,emerald=0x25ff92
 const rand=()=>Math.random()-.5
 const up=new T.Vector3(0,1,0),vec=new T.Vector3()
+// A tapered ribbon in the horizontal plane, oriented along the swing bearing.
+function crescent(degrees){
+ const geo=new T.BufferGeometry(),vertices=[],indices=[]
+ for(let i=0;i<=48;i++){
+  const q=i/48,a=(q-.5)*degrees*pi/180
+  for(const r of [1,1-.16*Math.sin(pi*q)])vertices.push(r*Math.cos(a),0,r*Math.sin(a))
+  const k=i*2
+  if(i)indices.push(k-2,k-1,k,k,k-1,k+1)
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ geo.setIndex(indices)
+ return geo
+}
 const geo={
+ ...Object.fromEntries(Object.values(melees).map(({arc})=>['crescent'+arc,crescent(arc)])),
+ orb:new T.OctahedronGeometry(1),
  ball:new T.SphereGeometry(1,12,8),dome:new T.SphereGeometry(1,36,16,0,tau,0,pi/2),
  cube:new T.BoxGeometry(),quad:new T.PlaneGeometry(),ring:new T.TorusGeometry(1,.021,5,48),
  hex:new T.TorusGeometry(1,.01,4,6),line:new T.CylinderGeometry(1,1,1,7),bolt:new T.CylinderGeometry(1,.036,1,8),
@@ -198,6 +214,19 @@ export class CombatFX{
   const first=!this.seen.has(f)
   if(first)this.seen.add(f)
   switch(f.type){
+   case 'slash':{
+    const r=f.range/M*(1-.27*fade),sweep=a+.64*(k-.5)
+    const blade=this.mesh('crescent'+f.arc,'energy',p,f.color,fade,r)
+    blade.rotation.y=-sweep
+    this.mesh('crescent'+f.arc,'energy',p,ice,fade*.77,r*.98).rotation.y=-sweep-.035
+    this.glow(p.addScaledVector(dir,r),f.color,2.1,fade*.8)
+    break
+   }
+   case 'overload':
+    this.ring(to3(f,.18),0xffce44,.5+8*k,fade,'through')
+    this.glow(p,amber,7,fade)
+    if(first)this.spray(p,36,amber)
+    break
    case 'healBurst':
     p.y=.09
     this.ring(p,emerald,.76+1.48*(1-fade*fade),fade)
@@ -262,7 +291,14 @@ export class CombatFX{
      const q=p.clone().add(new T.Vector3(Math.cos(a)*r,0,Math.sin(a)*r))
      this.mesh('cube','through',q,red,.91,.89,.046,.105).rotation.y=-a
     }
-    if(laser){
+    if(f.kind==='frag'){
+     const v=to3(f.origin,1.3).lerp(p,k)
+     v.y+=Math.sin(pi*k)*3
+     this.mesh('ball','energy',v,red,1,.16)
+     this.glow(v,red,1.3)
+    }else if(f.kind==='emp'){
+     this.ring(p,0xb579ff,r*k,1,'through')
+    }else if(laser){
      this.beam(p,to3(f,32),red,.042+k*.11,.94)
      this.beam(p,to3(f,32),0xff2552,.28+k*.28,.19)
      this.glow(p,red,3+2*k)
@@ -354,9 +390,29 @@ export class CombatFX{
  }
  fields(g){
   const t=g.clock
+  for(const o of g.orbs){
+   const phase=(o.t*1.45)%1,p=to3(o,.54+.13*Math.sin(t*7))
+   this.mesh('orb','energy',p,0xffdf54,1,.19,.29,.19).rotation.y=t*4
+   this.glow(p,amber,1.55,.86)
+   this.ring(to3(o,.1),0xffcd43,.22+.4*phase,1-phase)
+  }
+  for(const u of g.enemies)if(u.hp&&u.type==='boss'){
+   if(u.bossShield>0){
+    const shield=this.mesh('shield','shield',to3(u,1.05),cyan,.78,1.34,1.12,1.34)
+    shield.rotation.y=-u.a
+    this.mesh('crescent180','energy',to3(u,.28),cyan,.88,1.52).rotation.y=-u.a
+   }
+   if(u.sniperLock>0){
+    const a=u.sniperAngle,from=to3(u,barrelY)
+    const end=from.clone().addScaledVector(new T.Vector3(Math.cos(a),0,Math.sin(a)),850/M)
+    this.beam(from,end,0xff002e,.035,1)
+    this.beam(from,end,0xff0033,.125,.35)
+    this.glow(from,0xff002e,3-u.sniperLock)
+   }
+  }
   for(const z of g.fireZones){
    const p=to3(z,.09),r=z.radius/M,fade=Math.min(1,z.t*3)
-   this.ring(p,0xff5720,r,.56*fade)
+   this.ring(p,z.hostile?0xff142c:0xff5720,r,z.hostile?fade:.56*fade)
    this.mesh('quad','glow',p,0xff4208,fade,2.6*r).rotation.x=-pi/2
    this.light(to3(z,.9),13*fade,8)
    for(let i=0;i<30;i++){

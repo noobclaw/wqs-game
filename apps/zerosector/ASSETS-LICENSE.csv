@@ -189,6 +189,10 @@ pbr/chip_runner.png,ZeroSector Studio,chip_runner.png,ZeroSector,Original (Studi
 pbr/chip_greed.png,ZeroSector Studio,chip_greed.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
 pbr/chip_overclock.png,ZeroSector Studio,chip_overclock.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
 pbr/chip_juggernaut.png,ZeroSector Studio,chip_juggernaut.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/melee_knife.png,ZeroSector Studio,melee_knife.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/melee_machete.png,ZeroSector Studio,melee_machete.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/melee_katana.png,ZeroSector Studio,melee_katana.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
+pbr/melee_plasma.png,ZeroSector Studio,melee_plasma.png,ZeroSector,Original (Studio PBR),design/studio.mm,Native studio render 3x supersampling,No
 vendor/three.module.min.js,Three.js r170,build/three.module.min.js,Three.js Authors,MIT,https://github.com/mrdoob/three.js/tree/r170,Unmodified,Yes
 vendor/RoomEnvironment.js,Three.js r170,examples/jsm/environments/RoomEnvironment.js,Three.js Authors,MIT,https://github.com/mrdoob/three.js/tree/r170,Relative module import,Yes
 vendor/THREE-LICENSE.txt,Three.js r170,LICENSE,Three.js Authors,MIT,https://github.com/mrdoob/three.js/tree/r170,Renamed only,Yes

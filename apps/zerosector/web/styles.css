@@ -476,3 +476,178 @@ aside .start{min-height:clamp(44px,7.5vh,84px)}
  aside .weapons .specs :is(small,.grade){font-size:9px}
  aside .gear b{font-size:10px;letter-spacing:-.55px}
 }
+
+/* Permanent equipment and post-raid transactions */
+.power{color:var(--aqua);font:700 14px/1.3 "SFMono-Regular",monospace;letter-spacing:0}
+.last{gap:5px}
+.last button{font-size:12px;flex:auto;width:auto}
+.market .blades{grid-template-columns:repeat(4,minmax(0,1fr))}
+.market .blades .art{height:clamp(82px,14vh,158px)}
+.training,.deck{background:#122529ab;border:1px solid var(--edge);padding:12px}
+.training .cap,.deck .cap{gap:12px;letter-spacing:0;font-size:16px}
+.training .cap{margin-bottom:8px}
+.talents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.talents button{display:grid;grid-template-columns:1fr auto;text-align:left;padding:9px 12px;gap:4px;font-size:13px;background:linear-gradient(110deg,#243a3c,#15232b)}
+.talents button:enabled{border-left:3px solid var(--aqua)}
+.talents button:disabled{opacity:.7}
+.talents span{grid-column:1/-1;color:#b2c7c8;font-size:12px}
+.talents strong{grid-area:1/2;color:#ffdb8b;font:700 13px monospace}
+.report{height:min(94vh,840px);margin:3vh auto;gap:clamp(6px,1.3vh,14px);padding:clamp(14px,2.6vh,28px)}
+.report>*:not(.stash){flex:none}
+.report .results,.earnings{display:flex;justify-content:space-between;align-items:center;padding:0;border:0;font-size:14px}
+.report h1{margin:0;font-size:clamp(23px,3.6vh,34px)}
+.earnings strong,.deck .cap strong,.promotion{color:#ffda84}
+.rank-track{height:4px;background:#3c4d55}
+.rank-track div{background:linear-gradient(90deg,var(--aqua),var(--lime));height:100%}
+.report .stash{margin:0;min-height:80px;grid-auto-rows:108px}
+.deck .cap strong{margin-left:auto}
+.cp-gain{display:inline-block;color:var(--lime)}
+@media(prefers-reduced-motion:no-preference){
+ .cp-gain{animation:power-rise .3s ease-out}
+ @keyframes power-rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+}
+.deck-actions{display:flex;gap:8px;margin:8px 0}
+.deck-actions button{padding:7px;flex:auto;color:var(--lime);font-size:13px}
+.deck .talents{grid-template-columns:repeat(4,minmax(0,1fr))}
+.deck .talents button{display:flex;flex-direction:column;align-items:start;padding:7px;gap:3px}
+.deck .talents span{font-size:11px}
+.deck .talents strong{margin-top:auto}
+.report footer button{padding:10px;font-size:14px}
+.report footer .primary{padding-inline:22px}
+@media(max-height:660px){
+ .report{gap:6px}
+ .report .unlock{padding:4px 10px}
+ .deck{padding:8px}
+ .deck-actions{margin:5px 0}
+ .report footer button{min-height:40px}
+ .training{padding:8px}
+ .talents button{padding:6px}
+ .last button{font-size:11px}
+}
+
+/* Range access and live equipment */
+.range-entry,.last .range-entry,.market .range-entry{
+ flex:none;margin-left:auto;padding:5px 10px;white-space:nowrap;font-size:12px;
+ color:var(--aqua);background:#113834;border:1px solid #52e6c06b
+}
+.last small{display:none}
+.last button{line-height:1.2}
+.last .range-entry{padding-block:4px}
+.summary{flex-wrap:wrap}
+.modal select,#range-bar select{
+ min-width:0;background:#172a33;color:#eefaff;font:inherit;border:1px solid #73989566;
+ border-radius:3px;padding:5px;cursor:pointer
+}
+#range-bar{
+ position:fixed;z-index:3;top:14px;left:50%;transform:translateX(-50%);display:grid;align-items:stretch;
+ width:min(665px,calc(100vw - 466px));grid-template-columns:1.4fr .87fr 1.26fr auto auto;
+ gap:5px;padding:5px;border:1px solid #73989566;border-top-color:#72dbcb;
+ background:linear-gradient(115deg,#213641f7,#09151efa);box-shadow:0 6px 22px #020a0f55;
+ font:650 13px/1.2 Arial,"PingFang SC",sans-serif
+}
+#range-bar button{white-space:nowrap;padding:8px;color:var(--aqua)}
+#range-bar button:last-child{color:#ffce94;border-color:#e9b87c66;background:#463328}
+#range-bar select{width:100%;text-overflow:ellipsis}
+#range-bar :is(select,button):focus-visible,.modal select:focus-visible{outline:2px solid var(--lime)}
+#range-bar button:hover{border-color:currentColor}
+
+/* Keep the field transparent to pointer events between controls. */
+#touch-hud{
+ --pad:132px;--edge-space:clamp(14px,3vw,52px);--button:50px;--bottom:158px;
+ position:fixed;inset:0;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent
+}
+#field3d,#touch-hud,#touch-hud *{touch-action:none}
+.stick,#touch-hud button{
+ pointer-events:auto;border-radius:50%;background:#09232b9c;border:1px solid #cdf8fc91;
+ box-shadow:inset 0 0 15px #9ae4ff26,0 2px 8px #03181c70;color:#efffff
+}
+.stick{
+ width:var(--pad);height:var(--pad);position:absolute;bottom:calc(var(--bottom) + var(--button) + 12px);
+ display:grid;place-items:center;color:#a5fbea;outline:1px dashed #c4faf770;outline-offset:-8px
+}
+.stick span{width:33%;height:33%;border-radius:50%;background:#73cecdbd;box-shadow:inset 0 0 0 2px #d2fffdb8}
+.stick:after{content:'✥';position:absolute;font-size:21px;color:#fff8;pointer-events:none}
+#stick-aim:after{content:'⊕'}
+#stick-aim span{background:#f59456c9}
+#stick-aim{border-color:#ffbd91}
+.stick.pressed{background:#071d28aa;outline-color:white}
+.touch-actions{position:absolute;bottom:var(--bottom);display:flex;gap:6px}
+.touch-actions.left{left:12px}
+.touch-actions.right{right:12px}
+#stick-move{left:var(--edge-space)}
+#stick-aim{right:var(--edge-space)}
+#touch-hud button{width:var(--button);height:var(--button);padding:0;font:bold 16px Arial;text-shadow:0 1px 4px #000}
+#touch-hud [data-touch="KeyQ"]{color:var(--lime);border-color:var(--lime)}
+#touch-hud [data-touch="KeyV"]{color:#ffda68;background:#4f3087c4;border-color:#e3acff}
+#touch-hud [data-touch="Digit3"]{color:#62ffc6;background:#074e3fc4}
+#touch-hud [data-touch="Space"]{font-size:26px}
+#touch-hud button.pressed{background:#78ffde;border-color:#fff;color:#102226;text-shadow:none;transform:scale(.94)}
+@media(max-width:1120px){
+ #range-bar{width:calc(100vw - 420px);font-size:12px;gap:4px}
+ #range-bar button{padding-inline:6px}
+ .last{font-size:11px}
+ .last .range-entry{padding:3px 6px}
+}
+@media (max-width:900px), (max-height:500px){
+ #range-bar{width:min(620px,calc(100vw - 333px));padding:3px;gap:3px;font-size:11px}
+ #range-bar button{padding:9px 5px}
+ #range-bar select{padding-inline:3px}
+ #touch-hud{--bottom:82px;--pad:clamp(84px,25vh,110px);--button:44px;--edge-space:18px}
+ .touch-actions{gap:4px}
+ #radio{top:52px;font-size:11px;padding:4px 7px;gap:6px}
+ :root{--bar:44px}
+ header{gap:8px;padding-inline:10px}
+ header .brand{font-size:14px;gap:4px}
+ .brand .emblem{width:28px;height:33px}
+ .brand small,.wallet small,nav .symbol{display:none}
+ nav button{font-size:12px;padding-inline:7px}
+ .wallet span{font-size:13px}
+ .tools button{min-width:32px;font-size:13px}
+ .lobby{grid-template-columns:minmax(0,1fr) 330px}
+ .lobby aside{padding:4px 8px;gap:3px}
+ .mission{padding:6px 0 4px}
+ .mission .eyebrow,.legend small,.acts small{display:none}
+ .mission h1{font-size:22px;margin:0 0 3px}
+ .mission .facts{font-size:10px;gap:5px}
+ .legend{padding:6px 0;font-size:11px}
+ .sectors,.acts{gap:4px}
+ .sectors button{padding:4px;gap:0 4px;min-height:44px}
+ .sectors b{font-size:15px;padding-right:4px}
+ .sectors span,.acts button{font-size:11px}
+ .acts button{padding:5px 2px}
+ .summary{font-size:11px;gap:6px}
+ .summary b{font-size:14px}
+ .modal label{flex-wrap:wrap}
+}
+@media(max-height:500px){
+ .lobby aside{grid-template-rows:auto minmax(57px,1fr) auto auto auto auto auto auto}
+ aside .cap{font-size:12px;line-height:16px}
+ aside .cap small,aside .power{font-size:10px}
+ aside .choices{gap:3px}
+ aside .choices button{font-size:10px}
+ aside .choices .portrait{width:45%;height:100%}
+ aside .choices button div{padding:0 2px 0 38%;line-height:30px;background:linear-gradient(90deg,transparent,#061319eb 48%)}
+ .ability-kit{padding:1px 2px;display:flex;justify-content:space-between}
+ .ability-kit>div{font-size:10px;gap:3px;height:17px}
+ .ability-kit kbd{width:auto;border:none}
+ .ability-kit span,.ability-kit time,aside .weapons .specs div,aside .weapons .specs small{display:none}
+ aside .weapons .firearm{height:26px}
+ aside .weapons .specs strong,aside .weapons small{font-size:10px}
+ aside .gear{row-gap:2px}
+ aside .gear>div,aside .gear>.chip-slot{padding-block:0}
+ aside .gear small,aside .gear b{font-size:10px;line-height:12px}
+ aside .start{min-height:35px;font-size:17px}
+ .last .range-entry{padding:5px 8px}
+}
+@media(max-width:729px){
+ #range-bar{top:5px;width:calc(100vw - 14px)}
+ #range-bar button{padding-inline:3px}
+ .lobby{display:flex;flex-direction:column;height:auto}
+ .lobby aside{min-height:530px}
+ .brief{height:380px}
+ header{overflow:auto}
+ #touch-hud{--bottom:143px}
+ .touch-actions{display:grid;grid-template-columns:repeat(3,var(--button))}
+ .stick{bottom:calc(var(--bottom) + 105px)}
+}

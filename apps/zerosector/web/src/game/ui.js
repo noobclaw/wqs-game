@@ -1,3 +1,4 @@
+import {rankInfo,talentBonuses,talentDefs,talentCost,upgradeTalent,combatPower,melees,meleeOrder,equipMelee,bestPrimary} from '../core/progression.js'
 import {operators,opById} from '../core/operators.js'
 import {cash,names,time,translate} from '../core/i18n.js'
 import {stations,recipes,neededItems,canBuild,build,canCraft,craft,sellSafe,dismantleSurplus,buffs,partsValue} from '../core/hideout.js'
@@ -70,7 +71,50 @@ function collectQuest(s){
   if(Object.hasOwn(stockLimits,id))s[id]=Math.min(stockCap(s,id),before[id]+count)
  return reward
 }
+const power=(s,tr)=>tr('战力 CP ','CP ')+combatPower(s).toLocaleString('en-US')+' · Lv.'+rankInfo(s.xp).level
+const saleValue=(s,ids)=>Math.round(total(ids)*talentBonuses(s).sellMul)
+function sellUnneeded(s){
+ const base=sellSafe(s),payout=Math.round(base*talentBonuses(s).sellMul)
+ s.credits+=payout-base
+ return payout
+}
+function reissue(s){
+ const id=bestPrimary(s)
+ if(!id)return false
+ s.gun=id
+ return true
+}
+export function debriefAction(g,key){
+ const s=g.save
+ if(key==='debrief-sell-safe')return sellUnneeded(s)
+ if(key==='debrief-qclaim')return collectQuest(s)
+ if(key==='debrief-reissue'&&!g.result.success)return reissue(s)
+ if(key.startsWith('debrief-talent:'))return upgradeTalent(s,key.slice('debrief-talent:'.length))
+ return false
+}
+function talents(s,tr,quick=false){
+ const entries=Object.entries(talentDefs).map(([id,def])=>{
+  const lv=s.talents[id],price=talentCost(id,lv),max=lv===15
+  const disabled=max||price>s.credits
+  const title=tr(...def.name)+'　Lv.'+lv+(max?'':'→'+(lv+1))
+  const text=`<b>${title}</b><span>${tr(...def.perk)}</span><strong>${max?'MAX':cash(price)}</strong>`
+  return {priority:max?2:disabled?1:0,html:button((quick?'debrief-':'')+'talent:'+id,text,'',disabled)}
+ })
+ if(quick)entries.sort((a,b)=>a.priority-b.priority).splice(4)
+ return '<div class="talents">'+entries.map(e=>e.html).join('')+'</div>'
+}
+function blades(s,tr){
+ const cards=meleeOrder.map(id=>{
+  const w=melees[id],equipped=s.melee===id,owned=s.ownedMelees.includes(id)
+  const action=equipped?tr('已装备','Equipped'):owned?tr('装备','Equip'):tr('购买 ','Buy ')+cash(w.price)
+  return button('melee:'+id,icon('melee_'+id)+`<b>${tr(...w.name)}</b>
+   <span>DMG ${w.damage} · PEN ${Math.round(w.pen*100)}%<br>${tr('范围','Range')} ${w.range} · ${tr('角度','Arc')} ${w.arc}°</span><small>${action}</small>`,
+   equipped?'owned':'',equipped||!owned&&s.credits<w.price)
+ })
+ return `<h3>${tr('近战武装（永久保留 · X 键斩击）','Melee weapons · Permanent · X to slash')}</h3><div class="shop blades">${cards.join('')}</div>`
+}
 const canRecruit=s=>(!s.ap||!s.med)&&(s.credits<2500||s.gun==='m9')
+const rangeButton=tr=>button('range','🎯 '+tr('实战靶场','Firing range'),'range-entry')
 export class Base{
  constructor(save,map=world(save.map)){this.s=save;this.tab='deploy';this.marketTab='guns';this.gunClass='all';this.map=map;this.actTab=map.act-1}
  header(tr){
@@ -84,7 +128,7 @@ export class Base{
  }
  deploy(tr){
   const s=this.s
-  const m=this.map,op=operators[s.op]
+  const m=this.map,op=operators[s.op],best=s.gun==='m9'&&bestPrimary(s)
   const ability=(key,skill)=>`<div title="${tr(...skill.summary)}"><kbd>${key}</kbd><b>${tr(...skill.name)}</b>${skill.cd?`<time>${+skillCooldown(s,skill.cd).toFixed(2)}s</time>`:`<span>${tr(...skill.summary)}</span>`}</div>`
   const multiplier=v=>(Number.isInteger(v)?v.toFixed(1):v)+'×'
   const tabs=acts.map(([roman,zh,en,,fullZh,fullEn],i)=>{
@@ -118,7 +162,7 @@ export class Base{
     <div class="cap">${tr('选择干员','Operator')} <small>${op.code} / ${tr(op.en+' · '+op.role[0],op.role[1])}</small></div>
     <div class="choices">${operators.map(o=>button(o.index<2?'op'+o.index:'op:'+o.id,icon(o.id)+`<div>${o.code} · ${tr(o.zh,o.en)}</div>`,o===op?'selected':'')).join('')}</div>
     <div class="ability-kit">${ability(tr('被动','Passive'),op.passive)}${ability('Q',op.q)}${ability('V',op.v)}</div>
-    <div class="cap">${tr('出战装备','Equipment')} <small>${s.ap} / ${maxArmor(s)} AP</small></div>
+    <div class="cap"><span class="power">${power(s,tr)}</span> <small>${s.ap} / ${maxArmor(s)} AP</small></div>
     <div class="weapons">${[s.gun,s.sidearm].map((id,n)=>`<div><small>0${n+1}　${n?tr('副武器','Secondary'):tr('主武器','Primary')}</small>${weapon(id)}${specs(id,tr,s.mods)}</div>`).join('')}</div>
     <div class="gear">${small.map(([i,k,v])=>{
      const warn=i==='med'&&!s.med
@@ -126,7 +170,7 @@ export class Base{
      if(i.startsWith('chip'))return `<button class="chip-slot" data-act="cycleChip" title="${tr(...chips[s.chip].desc)}">${icon(i)}<small>${k} ↻</small><b>${v}</b></button>`
      return `<div${warn?' style="border-color:#f6aa38;background:#49361e"':''}>${icon(i)}<small${accent}>${k}</small><b${accent}>${v}</b></div>`
     }).join('')}</div>
-    <div class="last">${canRecruit(s)?button('kit',tr('免费领取新兵补给','Free recruit kit')):s.last?tr('上次行动','Last raid')+'　'+(s.last.success?tr('撤离','Extracted'):'KIA')+'　× '+s.last.kills+'　'+cash(s.last.value):'<i></i>'+tr('战术链路已连接','Tactical link online')+'<small>SYS. ONLINE</small>'}</div>
+    <div class="last">${best?button('reissue-best',tr('一键免费重装 ','Free re-issue ')+guns[best].name):''}${canRecruit(s)?button('kit',tr('免费领取新兵补给','Free recruit kit')):best?'':s.last?tr('上次行动','Last raid')+'　'+(s.last.success?tr('撤离','Extracted'):'KIA')+'　× '+s.last.kills+'　'+cash(s.last.value):'<i></i>'+tr('战术链路已连接','Tactical link online')+'<small>SYS. ONLINE</small>'}${rangeButton(tr)}</div>
     ${button('start',`<span>${tr('开始部署','DEPLOY')} <em>${tr('DEPLOY ','')}// ${m.code}</em></span><strong>❯❯</strong>`,'primary start')}
    </aside>
   </div>`
@@ -143,7 +187,10 @@ export class Base{
     return {tab:'guns',slot:w.slot,cls:w.cls,art:`<em>${classes[w.cls]}</em>`+weapon(id),
      title:specs(id,tr,s.mods)+(w.silent?'<span>'+tr('消音 · 警戒 −60%','Suppressed · Alert −60%')+'</span>':
       w.pierceThrough?'<span>'+tr('贯穿 · 最多 3 人','Pierces up to 3 targets')+'</span>':''),
-     price:w.price,done:s[slot]===id,equip:()=>s[slot]=id}
+     price:s.ownedGuns.includes(id)?0:w.price,done:s[slot]===id,equip:()=>{
+      if(!s.ownedGuns.includes(id))s.ownedGuns.push(id)
+      s[slot]=id
+     }}
   }
   // Preserve the original buy0…buy30 actions, including the workshop and supplies.
   return [
@@ -189,7 +236,7 @@ export class Base{
   const filterBar=tab==='guns'?'<div class="gun-filters">'+Object.entries(filters).map(([id,name])=>
    button('filter:'+id,tr(...name),this.gunClass===id?'on':'')).join('')+'</div>':''
   const card=({art,title,price,done,blocked,i})=>{
-   const label=blocked?tr('携带量超限','Stock exceeds cap'):done?(tab==='guns'?tr('已装备','Equipped'):tr('已装备 / 满','Equipped / Max')):price?cash(price):tr('免费','Free')
+   const label=blocked?tr('携带量超限','Stock exceeds cap'):done?(tab==='guns'?tr('已装备','Equipped'):tr('已装备 / 满','Equipped / Max')):price?cash(price):tab==='guns'?tr('免费调取','Free re-issue'):tr('免费','Free')
    return button('buy'+i,art+title+'<small>'+label+'</small>',done?'owned':'',blocked||done||price>s.credits)
   }
   const group=(slot,label)=>{
@@ -198,15 +245,15 @@ export class Base{
    return `<h3>${label}　${list.length}</h3><section class="shop firearms">${list.map(card).join('')}</section>`
   }
   const body=tab==='guns'?group('secondary',tr('副武器','Sidearms'))+group('primary',tr('主武器','Primary')):
-   `<section class="shop ${tab}">${offers.map(card).join('')}</section>`
+   `<section class="shop ${tab}">${offers.map(card).join('')}</section>${tab==='rigs'?blades(s,tr):''}`
   return `<div class="columns">
    <article><div class="cap">${tr('物资仓库','Stash')}　${s.stash.length}<small>01 / STASH</small></div>
    <div class="stash">${s.stash.length?s.stash.map((id,i)=>itemTile(id,tr,need,i)).join(''):`<p>${tr('撤离后，战利品将存放在这里。','Extract to fill your stash.')}</p>`}</div>
    <div class="stash-actions">${button('sell-safe',tr('安全出售（保留急需）','Sell unneeded'),'',!s.stash.some(id=>!need.has(id)))}
    ${button('dismantle',tr('拆解冗余 → 零件','Scrap surplus'),'',!s.stash.some(id=>!need.has(id)&&items[id].tier<=3&&partsValue(id)+s.parts<=99999))}</div>
-   ${button('sell',tr('一键全部出售','Sell all loot')+'　'+cash(total(s.stash)),'primary',!s.stash.length)}</article>
-   <article class="market"><div class="cap">${tr('黑市','Black market')}<small>02 / MARKET</small></div>
-   <p>${tr('阵亡损失枪械、护甲、头盔、胸挂和补给 · 芯片、改装、扩容与红卡保留','KIA loses guns, armor, helmets, rigs and supplies. Keep chips, upgrades and keycards.')}</p>
+   ${button('sell',tr('一键全部出售','Sell all loot')+'　'+cash(saleValue(s,s.stash)),'primary',!s.stash.length)}</article>
+   <article class="market"><div class="cap">${tr('黑市','Black market')}${rangeButton(tr)}<small>02 / MARKET</small></div>
+   <p>${tr('阵亡损失护具与补给 · 已购枪械可免费调取，近战、芯片和改装永久保留','KIA loses armor, rigs and supplies. Re-issue guns free. Keep melee, chips and mods.')}</p>
    <div class="mtabs">${tabsHTML}</div>${filterBar}<div class="stock">${body}</div></article>
    </div>`
  }
@@ -239,9 +286,11 @@ export class Base{
     <em>${lock?'🔒 '+tr('工作台','Bench')+' Lv.'+level:s[id]+count>stockCap(s,id)?tr('容量不足','Stock full'):tr('合成','Craft')}</em>`,'',!workshop(s,id))
   }
   return `<section class="hideout"><div class="summary"><b>${tr('藏身处','Hideout')}</b>
-    <span>${tr('最大生命','Max HP')} ${b.maxHp}</span><span>${tr('体力','Stamina')} ${b.maxStamina}</span>
-    <span>${tr('搜箱','Appraisal')} +${15*s.hideout.gym}%</span><span>${tr('战后矿机','Per raid')} ${cash(b.passiveIncome)}</span>
-    <strong>${tr('精密零件','Precision parts')} ×${s.parts}</strong></div>
+    <span>${tr('最大生命','Max HP')} ${b.maxHp+talentBonuses(s).bonusHp}</span><span>${tr('体力','Stamina')} ${b.maxStamina}</span>
+    <span>${tr('搜箱','Appraisal')} +${Math.round((b.appraiseMul*talentBonuses(s).appraiseMul-1)*100)}%</span><span>${tr('战后矿机','Per raid')} ${cash(b.passiveIncome)}</span>
+    <strong>${tr('精密零件','Precision parts')} ×${s.parts}</strong>${rangeButton(tr)}</div>
+    <div class="training"><div class="cap">${tr('永久战术强化','Permanent talents')} · <span class="power">${power(s,tr)}</span></div>
+    ${talents(s,tr)}</div>
     <div class="stations">${Object.entries(stations).map(station).join('')}</div>
     <div class="cap">${tr('工作台合成','Workshop crafting')}<small>${tr('拆解仓库冗余物资获得零件 · 合成后直接携带','Scrap surplus in stash · Crafts go into carried stock')}</small></div>
     <div class="recipes">${Object.entries(recipes).map(recipe).join('')}</div></section>`
@@ -295,6 +344,7 @@ export class Base{
    ['Q · V',tr('干员战术技能与终极大招','Operator tactical and ultimate')],
    ['3 · E',tr('治疗 · 投掷烟雾弹','Heal · Smoke')],
    ['G · 4 · 5',tr('破片手雷 · 肾上腺素 · 修复护甲','Frag grenade · Stim · Repair armor')],
+   ['X',tr('静音近战斩击 · 背刺双倍伤害','Silent melee slash · Double damage from behind')],
    ['C',tr('收枪疾跑 +18% · 开火、瞄准、换弹或切枪自动拔枪','Holster +18% speed. Fire, aim, reload or switch to draw.')],
    ['3',tr('开始治疗立即止血','Start healing to stop bleeding immediately')],
    [tr('电磁风暴','EMP storm'),tr('S-04 起，115 秒预警，进入室内或按 4 免疫','From S-04, take shelter indoors or use 4 after the 115s warning.')],
@@ -309,6 +359,9 @@ export class Base{
    `<label>语言 / Language ${button('lang','中文 / EN')}</label>
    <label>${tr('音乐','Music')}<input data-pref="music" type="range" min="0" max="1" step=".01" value="${s.music}"></label>
    <label>${tr('音效','Effects')}<input data-pref="sfx" type="range" min="0" max="1" step=".01" value="${s.sfx}"></label>
+   <label>触屏虚拟操控 / Touch dual-stick<select data-pref="touchControls">
+    ${[['auto','自动检测 / Auto'],['on','始终开启 / Always on'],['off','关闭 / Off']].map(([id,title])=>`<option value="${id}" ${s.touchControls===id?'selected':''}>${title}</option>`).join('')}
+   </select></label>
    <label>${tr('减少闪光和震屏','Reduce flash and shake')}<input type="checkbox" data-pref="reduce" ${s.reduce?'checked':''}></label>
    <label>${tr('自由选图模式（解锁全部 15 张战区）','Free-select all 15 sectors')}<input type="checkbox" data-pref="freeSelect" ${s.freeSelect?'checked':''}></label>
    <a href="https://bigpump.cc/privacy/" rel="noopener" target="_blank">${tr('隐私政策','Privacy policy')} ↗</a>`}</article>`
@@ -329,6 +382,9 @@ export class Base{
    this.map=world(id)
    this.actTab=this.map.act-1
   }
+  else if(key==='reissue-best'&&s.gun==='m9')reissue(s)
+  else if(key.startsWith('talent:'))upgradeTalent(s,key.slice(7))
+  else if(key.startsWith('melee:')&&this.marketTab==='rigs')equipMelee(s,key.slice(6))
   else if(key==='kit'&&canRecruit(s)){s.ap=Math.max(50,s.ap);s.level=Math.max(1,s.level);s.med=Math.max(2,s.med)}
   else if(key==='lang')s.lang=s.lang==='en'?'zh-Hans':'en'
   else if(key==='mute')s.muted=!s.muted
@@ -342,7 +398,7 @@ export class Base{
   else if(key==='qclaim')payout=collectQuest(s)?.credits??0
   else if(key.startsWith('build:'))build(s,key.slice(6))
   else if(key.startsWith('craft:'))workshop(s,key.slice(6),true)
-  else if(key==='sell-safe')payout=sellSafe(s)
+  else if(key==='sell-safe')payout=sellUnneeded(s)
   else if(key==='dismantle'||/^scrap:\d+$/.test(key)){
    const parts=dismantleSurplus(s,key==='dismantle'?null:Number(key.slice(6)))
    if(parts)toast(tr('精密零件','Precision parts')+' +'+parts)
@@ -350,13 +406,13 @@ export class Base{
   else if(/^op[01]$/.test(key))s.op=Number(key.at(-1))
   else if(key==='daily')payout=checkIn(s)
   else if(key.startsWith('claim'))payout=claim(s,Number(key.at(-1)))
-  else if(key==='sell'){payout=total(s.stash);s.stash=[];s.credits+=payout}
+  else if(key==='sell'){payout=saleValue(s,s.stash);s.stash=[];s.credits+=payout}
   else if(/^buy\d+$/.test(key)){
    const offer=this.offers(tr)[Number(key.slice(3))]
    if(!offer||offer.tab!==this.marketTab||offer.done||offer.blocked||s.credits<offer.price)return
    s.credits-=offer.price;offer.equip()
   }
-  const scroll=key.startsWith('buy')&&globalThis.document?.querySelector?.('.stock')?.scrollTop
+  const scroll=(key.startsWith('buy')||key.startsWith('melee:'))&&globalThis.document?.querySelector?.('.stock')?.scrollTop
   this.render()
   if(scroll)document.querySelector('.stock').scrollTop=scroll
   if(payout){
@@ -373,18 +429,37 @@ export class Base{
  }
 }
 const sectorTitle=(g,tr)=>'ZEROSECTOR // '+g.map.code+' · '+tr(g.map.zh,g.map.en)
-export function report(g){
- const r=g.result,tr=translate(g.save.lang),next=maps[r.nextSector]
+export function report(g,powerGain=0){
+ const s=g.save,r=g.result,tr=translate(s.lang),next=maps[r.nextSector],stage=r.success&&maps[r.nextStage]
+ const best=!r.success&&bestPrimary(s),need=neededItems(s),sale=saleValue(s,s.stash.filter(id=>!need.has(id)))
+ const rank=rankInfo(s.xp)
+ const actions=button('export',tr('导出战报 PNG','Export PNG'))+(stage?
+  button('replay-stage',tr('重刷 S-','Replay S-')+g.map.code)+
+  button('back',tr('回大厅整备（已切 S-'+stage.code+'）','Base (S-'+stage.code+')'))+
+  button('deploy-next',tr('直奔下一关 · S-'+stage.code+' '+stage.zh,'Next stage · S-'+stage.code+' '+stage.en)+' ❯❯','primary'):
+  button('back',tr('返回大厅','Return to base'))+button('start',tr('再次部署','Deploy again'),'primary'))
  $('base').hidden=false
  $('base').innerHTML=`<article class="report"><div class="eyebrow">${sectorTitle(g,tr)}　　${dateKey()}</div>
- <h1 class="${r.success?'ok':'bad'}">${r.success?tr('撤离成功　/　EXTRACTION SUCCESS','EXTRACTION SUCCESS'):tr('行动阵亡　/　KIA','KIA')}</h1>
+ <div class="results"><h1 class="${r.success?'ok':'bad'}">${r.success?tr('撤离成功　/　EXTRACTION SUCCESS','EXTRACTION SUCCESS'):tr('行动阵亡　/　KIA','KIA')}</h1>
+ <span>${r.success?tr('撤离点','Extract')+' '+r.exit:tr('安全箱物资已保全','Safe box secured')}　　${tr('击杀','Kills')}　${r.kills}　　${time(r.seconds)}</span></div>
  ${next?`<div class="unlock">${tr('新战区已解锁','Sector unlocked')} · S-${next.code} ${tr(next.zh,next.en)}${button('next',tr('下一战区','Next sector')+' ›')}</div>`:''}
- ${r.income?`<div class="ok">${tr('矿机产币','Rig mined')} +${cash(r.income)}</div>`:''}
  ${!r.success&&g.save.corpse?`<div class="recovery">☠ ${tr('遗体包已留在 S-'+g.map.code+'，下局重返该战区可夺回（仅 1 次机会）','Remains in S-'+g.map.code+' · Return to recover gear (one chance)')}</div>`:''}
- ${r.questCompleted?`<div class="ok">${tr('✦ 主线任务可领奖 · 前往行动悬赏','✦ Main quest ready · Claim in Operations')}</div>`:''}
- <div class="results">${r.success?tr('撤离点','Extract')+' '+r.exit:tr('安全箱物资已保全','Safe box secured')}　　${tr('击杀','Kills')}　${r.kills}　　${time(r.seconds)}<b>${cash(total(r.secured))}</b></div>
+ <div class="earnings"><span>${tr('战利品估值','Loot value')} ${cash(total(r.secured))}</span>
+ <span>${tr('击杀赏金','Kill bounty')} +${cash(r.bounty)}</span><span>${tr('矿机产币','Rig mined')} +${cash(r.income)}</span>
+ <strong>XP +${r.xpGain}　${rank.needed?rank.into+' / '+rank.needed:'MAX'}</strong></div>
+ <div class="rank-track"><div style="width:${rank.progress*100}%"></div></div>
+ ${r.levelAfter>r.levelBefore?`<strong class="promotion">★ ${tr('指挥官升级','Commander promoted')} Lv.${r.levelBefore} → Lv.${r.levelAfter}!</strong>`:''}
  <div class="stash">${r.secured.map(id=>itemTile(id,tr)).join('')||'<p>—</p>'}</div>
- <footer>${button('export',tr('导出战报 PNG','Export PNG'))}${button('back',tr('返回大厅','Return to base'))}${button('start',tr('再次部署','Deploy again'),'primary')}</footer></article>`
+ <section class="deck">
+  <div class="cap">${tr('战后即时强化台','Post-Raid Upgrade Deck')}<span class="power">${power(s,tr)}${powerGain>0?`<b class="cp-gain"> +${powerGain}</b>`:''}</span><strong>${cash(s.credits)}</strong></div>
+  <div class="deck-actions">
+   ${button('debrief-sell-safe',tr('一键出售非急需战利品','Sell unneeded loot')+' (+'+cash(sale)+')','',!sale)}
+   ${questReady(s)?button('debrief-qclaim',tr('✦ 主线任务可领奖 · 领取主线赏金','✦ Main quest ready · Claim bounty')):''}
+   ${best?button('debrief-reissue',tr('免费重装 ','Free re-issue ')+guns[best].name):''}
+  </div>
+  ${talents(s,tr,true)}
+ </section>
+ <footer>${actions}</footer></article>`
 }
 export function download(g){
  const tr=translate(g.save.lang),r=g.result,canvas=document.createElement('canvas')

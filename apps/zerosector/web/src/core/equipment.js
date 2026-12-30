@@ -26,8 +26,10 @@ export const chips={
  juggernaut:{price:36000,name:['泰坦反应芯','Juggernaut'],desc:['破甲释放 220px EMP · 60 伤害 · 眩晕和减伤 50% 持续 2.5s · 冷却 25s','On break, 220px EMP deals 60 damage. Stun and 50% shield for 2.5s. Cooldown 25s.']}
 }
 export const helmetAp=tier=>helmets[tier]?.ap??0
-export const maxArmor=(save,level=save.level)=>armor[level]+helmetAp(save.helmet)
+export const vitalityArmor=s=>15*(s.talents?.vitality??0)
+export const maxArmor=(save,level=save.level)=>armor[level]+helmetAp(save.helmet)+vitalityArmor(save)
 export const rigStats=s=>rigs[s.rig]??rigs[0]
 export const stockCap=(s,id)=>stockLimits[id]+(id==='keycard'?0:rigStats(s).extra)
-export const skillCooldown=(s,seconds)=>seconds*(s.chip==='overclock'?.72:1)
+export const agilityCooldown=s=>Math.max(.55,1-.03*(s.talents?.agility??0))
+export const skillCooldown=(s,seconds)=>seconds*(s.chip==='overclock'?.72:1)*agilityCooldown(s)
 export const validChip=id=>typeof id==='string'&&id!=='none'&&Object.hasOwn(chips,id)

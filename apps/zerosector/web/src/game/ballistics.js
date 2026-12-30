@@ -38,12 +38,17 @@ export function travel(g,b,step){
   const roll=me?Math.random():1,optic=w.critChance??0
   const base=id==='sr'||id==='m870'&&dist(b,source)<155?.35:.15
   const exposed=target.exposedUntil>g.clock+1e-9?.5:0
-  let mult=b.ambush||b.deadeye?2:roll<optic?1.5:me&&roll<optic+base+exposed?2:1
+  let mult=b.ambush||b.deadeye?2:roll<optic?1.5:me&&roll<optic+base+exposed+(w.critBonus??0)?2:1
+  if(me&&mult>1)mult+=w.critMultAdd??0
   if(b.hawk&&mult>1)mult*=1.2
-  const raw=me?Math.round(w.damage*mult):source.type==='boss'?16:source.type==='elite'?15:source.type==='rival'?14:source.index===0?9:11
+  const raw=me?Math.round(w.damage*mult):b.sniper?w.damage:source.type==='boss'?16:source.type==='elite'?15:source.type==='rival'?14:source.index===0?9:11
   // Centerline hits qualify for helmet protection. Enemy base damage stays unchanged.
   const headshot=target===g.p&&g.save?.helmet>0&&Math.abs((target.x-b.x)*dy-(target.y-b.y)*dx)<4
   g.strike(target,raw,b.a,source,Math.min(1,w.penetration+(b.deadeye?.4:0)),mult>1||headshot)
+  if(me&&id==='barrett'&&!target.hp){
+   b.kills=(b.kills??0)+1
+   if(b.kills>=2&&target.type!=='boss')g.banner('一穿多杀','COLLATERAL')
+  }
   if(w.pierceThrough){
    b.hitSet??=new Set()
    b.hitSet.add(target)

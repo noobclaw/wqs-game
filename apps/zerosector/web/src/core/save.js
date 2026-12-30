@@ -6,9 +6,11 @@ import {packs,safes} from './inventory.js'
 import {blocked,W,H,world} from './map.js'
 import {buffs} from './hideout.js'
 import {helmets,rigs,stockCap,maxArmor,validChip} from './equipment.js'
+import {talentDefs,melees} from './progression.js'
 export {stockLimits}
-export const fresh=()=>({version:1,helmet:0,rig:0,chip:'none',chips:[],hideout:{bench:0,medbay:0,gym:0,rig:0},parts:0,quest:0,corpse:null,map:'dam',cleared:[],unlocked:1,freeSelect:false,lang:'zh-Hans',credits:18000,raids:0,stash:[],op:0,gun:'m4',sidearm:'m9',mods:{muzzle:0,mag:0,optic:0,ammo:0},frag:1,stim:1,plate:1,keycard:0,level:2,ap:90,pack:0,safe:0,med:2,smoke:2,
- tutorial:true,music:.45,sfx:.65,muted:false,reduce:false,days:[],daily:{},last:null})
+export const fresh=()=>({version:1,xp:0,talents:Object.fromEntries(Object.keys(talentDefs).map(id=>[id,0])),
+ ownedGuns:['m4','m9'],melee:'knife',ownedMelees:['knife'],helmet:0,rig:0,chip:'none',chips:[],hideout:{bench:0,medbay:0,gym:0,rig:0},parts:0,quest:0,corpse:null,map:'dam',cleared:[],unlocked:1,freeSelect:false,lang:'zh-Hans',credits:18000,raids:0,stash:[],op:0,gun:'m4',sidearm:'m9',mods:{muzzle:0,mag:0,optic:0,ammo:0},frag:1,stim:1,plate:1,keycard:0,level:2,ap:90,pack:0,safe:0,med:2,smoke:2,
+ touchControls:'auto',tutorial:true,music:.45,sfx:.65,muted:false,reduce:false,days:[],daily:{},last:null})
 const int=(n,max=1e10)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 export const dateKey=(date=new Date())=>[date.getFullYear(),date.getMonth()+1,date.getDate()].join('-')
 const validMap=id=>typeof id==='string'&&Object.hasOwn(maps,id)
@@ -53,6 +55,12 @@ export function restore(raw){
  let t
  try{t=JSON.parse(raw)}catch{return s}
  if(t?.version!==1)return s
+ if(int(t.xp))s.xp=t.xp
+ for(const id of Object.keys(s.talents))if(int(t.talents?.[id],15))s.talents[id]=t.talents[id]
+ for(const [key,defs] of [['ownedGuns',guns],['ownedMelees',melees]]){
+  if(Array.isArray(t[key]))s[key]=[...new Set([...s[key],...t[key].filter(id=>typeof id==='string'&&Object.hasOwn(defs,id))])]
+ }
+ if(s.ownedMelees.includes(t.melee))s.melee=t.melee
  s.corpse=restoreCorpse(t.corpse)
  if(t.hideout&&typeof t.hideout==='object'&&!Array.isArray(t.hideout))
   for(const key of Object.keys(s.hideout))if(int(t.hideout[key],3))s.hideout[key]=t.hideout[key]
@@ -73,6 +81,7 @@ export function restore(raw){
  if(t.unlocked===undefined&&validMap(t.map))s.unlocked=maps[t.map].stage
  if(Array.isArray(t.cleared))for(const id of t.cleared)clearSector(s,id)
  if(accessible(s,t.map))s.map=t.map
+ if(['auto','on','off'].includes(t.touchControls))s.touchControls=t.touchControls
  if(t.lang==='en')s.lang='en'
  if(typeof t.gun==='string'&&Object.hasOwn(guns,t.gun)&&(t.gun==='m9'||guns[t.gun].slot==='primary'))s.gun=t.gun
  if(typeof t.sidearm==='string'&&Object.hasOwn(guns,t.sidearm)&&guns[t.sidearm].slot==='secondary')s.sidearm=t.sidearm
