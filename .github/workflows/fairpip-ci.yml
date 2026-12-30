@@ -1,0 +1,164 @@
+name: FairPip checks
+on:
+  push:
+    branches: [game/fairpip]
+    paths: ['apps/fairpip/**', '.github/workflows/fairpip-*.yml']
+  pull_request:
+    paths: ['apps/fairpip/**', '.github/workflows/fairpip-*.yml']
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/fairpip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python3 shared/validate_fairpip.py
+      - run: node tests/engine.test.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - run: node tests/playtest.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fairpip-playtest
+          path: apps/fairpip/shared/test-results/
+          if-no-files-found: warn
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build, lint and run Robolectric
+        working-directory: apps/fairpip/android
+        run: |
+          gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+          python3 - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          reports = Path("app/build/test-results/testDebugUnitTest")
+          tests = []
+          for path in reports.glob("TEST-*.xml"):
+              suite = ET.parse(path).getroot()
+              for key in ("failures", "errors", "skipped"):
+                  if int(suite.get(key, 0)):
+                      raise SystemExit(f"{path}: {key}")
+              for case in suite.iter("testcase"):
+                  if any(case.find(tag) is not None for tag in ("failure","error","skipped")):
+                      raise SystemExit(f"Failed or skipped {case.attrib}")
+                  if case.get("classname") == "com.wqs.fairpip.MainActivityTest":
+                      tests.append(case.get("name"))
+          if len(set(tests)) < 2:
+              raise SystemExit(f"Expected at least two Robolectric tests, got {tests}")
+          print("Passed Robolectric tests", tests)
+          PYTHON
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fairpip-debug-apk
+          path: apps/fairpip/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/fairpip/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode 26 or later
+        run: |
+          set -eo pipefail
+          app=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+          major=$(xcodebuild -version | awk '/^Xcode / {split($2,v,"[.]"); print v[1]}')
+          test "$major" -ge 26
+      - name: Prepare launch verifier and project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          python3 -m venv "$RUNNER_TEMP/launch"
+          "$RUNNER_TEMP/launch/bin/python" -m pip install 'Pillow>=10,<13'
+      - name: Boot an iOS 26+ iPhone
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          UDID=$(python3 - "$RUNNER_TEMP/devices.json" <<'PYTHON'
+          import json, sys
+          phones = []
+          for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
+              if ".iOS-" not in runtime:
+                  continue
+              version = tuple(map(int, runtime.split(".iOS-")[1].split("-")))
+              phones.extend((version, d["name"], d["udid"]) for d in devices
+                            if version[0] >= 26 and d["name"].startswith("iPhone") and d["isAvailable"])
+          if not phones:
+              raise SystemExit("No available iOS 26+ iPhone simulator")
+          print(max(phones)[2])
+          PYTHON
+          )
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Run hosted XCTest
+        run: |
+          xcodebuild test -project FairPip.xcodeproj -scheme FairPip \
+            -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath FairPip.xcresult
+          xcrun xcresulttool get test-results summary --path FairPip.xcresult > tests.json
+          python3 - <<'PYTHON'
+          import json
+          result = json.load(open("tests.json"))
+          if result["passedTests"] < 6 or result["failedTests"] or result["skippedTests"]:
+              raise SystemExit(f"Incomplete XCTest run: {result}")
+          PYTHON
+      - name: Cold launch and verify the Aegean home screen
+        run: |
+          set -eo pipefail
+          bundle=com.wqs.fairpip
+          if xcrun simctl get_app_container "$UDID" "$bundle" >/dev/null 2>&1; then
+            xcrun simctl uninstall "$UDID" "$bundle"
+          fi
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/FairPip.app"
+          PID=$(xcrun simctl launch "$UDID" "$bundle" | awk '{print $NF}')
+          [[ "$PID" =~ ^[1-9][0-9]*$ ]]
+          deadline=$((SECONDS + 15))
+          while (( SECONDS < deadline )); do
+            kill -0 "$PID"
+            if xcrun simctl io "$UDID" screenshot sim-launch.png &&
+               "$RUNNER_TEMP/launch/bin/python" verify_launch.py sim-launch.png && (( SECONDS <= deadline )); then
+              kill -0 "$PID"
+              exit 0
+            fi
+            if (( SECONDS + 2 >= deadline )); then break; fi
+            sleep 2
+          done
+          echo "::error::FairPip home did not render within 15 seconds"
+          exit 1
+      - name: Print last 30 seconds of application logs
+        if: failure() && env.UDID != ''
+        run: |
+          xcrun simctl spawn "$UDID" log show --last 30s --info --debug --style compact \
+            --predicate 'process == "FairPip" OR process == "com.apple.WebKit.WebContent" OR eventMessage CONTAINS "com.wqs.fairpip"' | tee simulator.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fairpip-simulator
+          path: |
+            apps/fairpip/ios/sim-launch.png
+            apps/fairpip/ios/simulator.log
+            apps/fairpip/ios/tests.json
+            apps/fairpip/ios/FairPip.xcresult
+          if-no-files-found: warn

@@ -1,0 +1,64 @@
+name: FairPip TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: fairpip-testflight
+jobs:
+  verify:
+    uses: ./.github/workflows/fairpip-ci.yml
+  upload:
+    needs: verify
+    if: github.ref == 'refs/heads/game/fairpip'
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/fairpip/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode 26 or later
+        run: |
+          set -eo pipefail
+          app=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)
+          sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+          major=$(xcodebuild -version | awk '/^Xcode / {split($2,v,"[.]"); print v[1]}')
+          test "$major" -ge 26
+      - run: |
+          brew install xcodegen
+          xcodegen generate
+          python3 -m venv "$RUNNER_TEMP/signing"
+          "$RUNNER_TEMP/signing/bin/python" -m pip install 'PyJWT[crypto]>=2.8,<3' 'requests>=2.32,<3'
+      - name: Prepare temporary signing identity
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+        run: '"$RUNNER_TEMP/signing/bin/python" signing.py'
+      - name: Archive and export
+        run: |
+          xcodebuild archive -project FairPip.xcodeproj -scheme FairPip -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/FairPip.xcarchive" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/FairPip.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/fair-export.plist"
+      - name: Send to TestFlight
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: xcrun altool --upload-app -f "$RUNNER_TEMP/export/FairPip.ipa" -t ios --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER_ID"
+      - name: Remove temporary signing material
+        if: always()
+        run: |
+          chain="$RUNNER_TEMP/fairpip.keychain-db"
+          if [[ -f "$chain" ]]; then security delete-keychain "$chain" || rm -f "$chain"; fi
+          rm -f "$RUNNER_TEMP/fairpip.p12" "$RUNNER_TEMP/fair-export.plist"
+          if [[ -f "$RUNNER_TEMP/fairpip-signing-files" ]]; then
+            while IFS= read -r file; do rm -f "$file"; done < "$RUNNER_TEMP/fairpip-signing-files"
+            rm -f "$RUNNER_TEMP/fairpip-signing-files"
+          fi
