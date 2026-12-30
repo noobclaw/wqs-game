@@ -1,0 +1,42 @@
+name: OakPegs
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0"
+targets:
+  OakPegs:
+    platform: iOS
+    type: application
+    sources:
+      - path: OakPegs
+        excludes: ["Resources/www", "Info.plist"]
+      - path: OakPegs/Resources/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wqs.oakpegs
+        INFOPLIST_FILE: OakPegs/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  OakPegsTests:
+    platform: iOS
+    type: bundle.unit-test
+    sources: [OakPegsTests]
+    dependencies:
+      - target: OakPegs
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.wqs.oakpegs.tests
+schemes:
+  OakPegs:
+    build:
+      targets:
+        OakPegs: all
+    test:
+      targets: [OakPegsTests]

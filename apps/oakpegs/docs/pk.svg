@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 360" fill="#ebc379" font-family="Georgia" text-anchor="middle">
+<defs><g id="bg"><rect width="200" height="350" rx="16" fill="#103327"/><rect x="9" y="9" width="182" height="332" rx="12" stroke="#c79351" fill="none"/><rect x="32" y="245" width="136" height="34" rx="17"/><text x="100" y="267" fill="#321">Play Classic</text><text x="100" y="312">♧　 ◇　 ♤</text></g>
+<g id="board"><rect width="170" height="57" rx="8" fill="#bd8146"/><path d="M11 12H150Q169 12 150 28H20Q3 28 20 44H160" fill="none" stroke="#392317" stroke-width="6" stroke-dasharray="2 2"/></g></defs>
+<g transform="translate(5 5)"><use href="#bg"/><text x="100" y="30">A</text><use href="#board" x="15" y="55"/><text x="100" y="190" font-size="32">Oak Pegs</text></g>
+<g transform="translate(230 5)"><use href="#bg"/><text x="100" y="30">B</text><text x="100" y="79" font-size="32">Oak Pegs</text><path fill="#faf6ee" d="M65 200L39 121L100 107L110 130L148 114L161 180Z"/><text x="94" y="155" font-size="34" fill="#b8292f">♠ ♥</text><use href="#board" transform="translate(12 171) rotate(-6)"/></g></svg>

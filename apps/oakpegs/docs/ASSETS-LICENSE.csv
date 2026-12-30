@@ -1,0 +1,17 @@
+file,source,original,author,license,changes
+pk.svg,local,pk.svg,Oak Pegs,project-original,vector sketches
+board.js,local,board.js,Oak Pegs,project-original,procedural wood brass and holes
+style.css,local,style.css,Oak Pegs,project-original,felt linen cards and light
+app.js,local,app.js,Oak Pegs,project-original,inline vectors and share composition
+audio.js,local,audio.js,Oak Pegs,project-original,original synthesis without samples
+icon.png,local,icon.py,Oak Pegs,project-original,Pillow 2x supersampled RGB master
+felt.png,local,felt.py,Oak Pegs,project-original,seeded wool pattern
+mipmap-mdpi/ic_launcher.png,local,icon.png,Oak Pegs,project-original,Lanczos 48px
+mipmap-hdpi/ic_launcher.png,local,icon.png,Oak Pegs,project-original,Lanczos 72px
+mipmap-xhdpi/ic_launcher.png,local,icon.png,Oak Pegs,project-original,Lanczos 96px
+mipmap-xxhdpi/ic_launcher.png,local,icon.png,Oak Pegs,project-original,Lanczos 144px
+mipmap-xxxhdpi/ic_launcher.png,local,icon.png,Oak Pegs,project-original,Lanczos 192px
+AppIcon.appiconset/icon.png,local,icon.png,Oak Pegs,project-original,RGB 1024px
+mipmap-anydpi-v26/ic_launcher.xml,local,icon.py,Oak Pegs,project-original,Adaptive icon layers
+drawable-xxxhdpi/oak_background.png,local,icon.py,Oak Pegs,project-original,Oak grain 432px
+drawable-xxxhdpi/oak_foreground.png,local,icon.py,Oak Pegs,project-original,Holes pegs and ace 432px
