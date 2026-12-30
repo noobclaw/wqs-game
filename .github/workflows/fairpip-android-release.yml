@@ -1,0 +1,45 @@
+name: FairPip Android bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/game/fairpip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python3 apps/fairpip/shared/validate_fairpip.py && node apps/fairpip/tests/engine.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Test and sign
+        working-directory: apps/fairpip/android
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          GP_UPLOAD_KEYSTORE_BASE64: ${{ secrets.GP_UPLOAD_KEYSTORE_BASE64 }}
+          GP_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GP_UPLOAD_KEYSTORE_PASSWORD }}
+          GP_UPLOAD_KEY_ALIAS: ${{ secrets.GP_UPLOAD_KEY_ALIAS }}
+          GP_UPLOAD_KEY_PASSWORD: ${{ secrets.GP_UPLOAD_KEY_PASSWORD }}
+        run: |
+          export UPLOAD_FILE="$RUNNER_TEMP/fairpip.jks"
+          umask 077
+          printf %s "$GP_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$UPLOAD_FILE"
+          gradle --no-daemon testDebugUnitTest bundleRelease
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fairpip-android
+          path: apps/fairpip/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+      - name: Remove temporary upload keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/fairpip.jks"

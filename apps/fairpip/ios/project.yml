@@ -1,0 +1,47 @@
+name: FairPip
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    PRODUCT_BUNDLE_IDENTIFIER: com.wqs.fairpip
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.0.0
+    DEVELOPMENT_TEAM: 32LC7XDUPD
+targets:
+  FairPip:
+    type: application
+    platform: iOS
+    sources:
+      - path: FairPip
+        excludes: [www, Info.plist]
+      - path: FairPip/www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        INFOPLIST_FILE: FairPip/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+  FairPipTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [FairPipTests]
+    dependencies:
+      - target: FairPip
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.wqs.fairpip.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/FairPip.app/FairPip"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  FairPip:
+    build:
+      targets:
+        FairPip: all
+        FairPipTests: [test]
+    test:
+      targets: [FairPipTests]

@@ -1,0 +1,5 @@
+<resources><style name="TableTheme" parent="android:style/Theme.Material.NoActionBar">
+ <item name="android:windowBackground">#23140e</item>
+ <item name="android:windowNoTitle">true</item>
+ <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+</style></resources>

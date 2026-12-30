@@ -1,0 +1,39 @@
+file,source,author,rights,method
+web/board.js,original,FairPip,project original,Canvas wood and stones
+web/coast.svg,original,FairPip,project original,vector illustration
+web/audio.js,original,FairPip,project original,procedural stereo and effects
+shared/icon.py,original,FairPip,project original,Pillow supersampling
+docs/pk.svg,original,FairPip,project original,design study
+web/app.js,original,FairPip,project original,inline interface vectors and layout
+web/style.css,original,FairPip,project original,inline interface vectors and layout
+shared/adaptive-check.png,shared/icon.py,FairPip,project original,LANCZOS
+shared/icon.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-1024.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-120.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-152.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-167.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-180.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-20.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-29.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-40.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-58.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-60.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-76.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-80.png,shared/icon.py,FairPip,project original,LANCZOS
+ios/FairPip/Assets.xcassets/AppIcon.appiconset/icon-87.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-hdpi/ic_bg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-hdpi/ic_fg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-hdpi/ic_launcher.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-mdpi/ic_bg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-mdpi/ic_fg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-mdpi/ic_launcher.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xhdpi/ic_bg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xhdpi/ic_fg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xhdpi/ic_launcher.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xxhdpi/ic_bg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xxhdpi/ic_fg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xxxhdpi/ic_bg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xxxhdpi/ic_fg.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png,shared/icon.py,FairPip,project original,LANCZOS
+android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml,shared/icon.py,FairPip,project original,adaptive layers
