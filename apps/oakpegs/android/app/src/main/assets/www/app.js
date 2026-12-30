@@ -434,14 +434,24 @@ async function share(){
   const a=document.createElement('a');a.download='OakPegs.png';a.href=url;a.click()
 }
 function size(){
-  const h=Math.round(window.visualViewport?.height||innerHeight)
+  const w=Math.round(window.visualViewport?.width||innerWidth||document.documentElement.clientWidth||stage.clientWidth)
+  const h=Math.round(window.visualViewport?.height||innerHeight||document.documentElement.clientHeight)
+  if(w<100||h<100){
+    stage.style.height='100dvh'
+    stage.style.setProperty('--unit','1px')
+    return
+  }
   stage.style.height=h+'px'
-  stage.style.setProperty('--unit',Math.min(stage.clientWidth/390,h/745,1.52)+'px')
+  stage.style.setProperty('--unit',Math.max(0.55,Math.min(w/390,h/745,1.52))+'px')
   modal.querySelector('.scroll')?.onscroll()
 }
+window.oakResize=size
+new ResizeObserver(size).observe(document.documentElement)
 new ResizeObserver(size).observe(stage)
 window.visualViewport?.addEventListener('resize',size)
 window.addEventListener('resize',size)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else render()})
 size();persist();render();Hearth.boot(settings);bridge('products')
+requestAnimationFrame(size)
+setTimeout(size,200)
 })()

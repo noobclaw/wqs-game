@@ -76,6 +76,7 @@ enum Unlock {
     weak var web: WKWebView?
     var updates: Task<Void, Never>?
     var lastPhase: ScenePhase?
+    var lastSize: CGSize?
     private var lastOwned: Bool?
     private var requestID = 0
     var transacting = false
@@ -183,7 +184,10 @@ enum Unlock {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { retry() }
     }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { retries = 0 }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        retries = 0
+        webView.evaluateJavaScript("window.oakResize?.()")
+    }
     @objc func retry() {
         guard let web else { return }
         if retries < 3 { retries += 1; web.load(URLRequest(url: home)); return }
@@ -205,7 +209,8 @@ struct TableView: UIViewRepresentable {
         config.setURLSchemeHandler(Files(), forURLScheme: "oak")
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "oak")
-        let view = WKWebView(frame: .zero, configuration: config)
+        let view = WKWebView(frame: UIScreen.main.bounds, configuration: config)
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.isOpaque = false
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
@@ -217,6 +222,10 @@ struct TableView: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {
         let host = context.coordinator
         let previous = host.lastPhase
+        if host.lastSize != view.bounds.size || (phase == .active && previous != .active) {
+            host.lastSize = view.bounds.size
+            view.evaluateJavaScript("window.oakResize?.()")
+        }
         guard previous != phase else { return }
         host.lastPhase = phase
         view.evaluateJavaScript("window.oakLifecycle?.(\(phase == .active))")
