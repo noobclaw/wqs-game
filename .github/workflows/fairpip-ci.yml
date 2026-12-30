@@ -134,32 +134,19 @@ jobs:
           xcrun simctl install "$UDID" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/FairPip.app"
           PID=$(xcrun simctl launch "$UDID" "$bundle" | awk '{print $NF}')
           [[ "$PID" =~ ^[1-9][0-9]*$ ]]
-          "$RUNNER_TEMP/launch/bin/python" - "$PID" "$UDID" <<'PYTHON'
-          import os, subprocess, sys, time
-
-          pid, udid = int(sys.argv[1]), sys.argv[2]
-          limit = 45
-          deadline = time.monotonic() + limit
-
-          def run_until_deadline(*args):
-              remaining = deadline - time.monotonic()
-              if remaining <= 0:
-                  return False
-              return subprocess.run(args, timeout=remaining).returncode == 0
-
-          while time.monotonic() < deadline:
-              os.kill(pid, 0)
-              try:
-                  if (run_until_deadline("xcrun", "simctl", "io", udid, "screenshot", "sim-launch.png")
-                          and run_until_deadline(sys.executable, "verify_launch.py", "sim-launch.png")
-                          and time.monotonic() <= deadline):
-                      os.kill(pid, 0)
-                      sys.exit(0)
-              except subprocess.TimeoutExpired:
-                  break
-              time.sleep(max(0, min(2, deadline - time.monotonic())))
-          sys.exit(f"::error::FairPip home did not render within {limit} seconds")
-          PYTHON
+          deadline=$((SECONDS + 45))
+          while (( SECONDS < deadline )); do
+            kill -0 "$PID"
+            if xcrun simctl io "$UDID" screenshot sim-launch.png &&
+               "$RUNNER_TEMP/launch/bin/python" verify_launch.py sim-launch.png && (( SECONDS <= deadline )); then
+              kill -0 "$PID"
+              exit 0
+            fi
+            if (( SECONDS + 2 >= deadline )); then break; fi
+            sleep 2
+          done
+          echo "::error::FairPip home did not render within 45 seconds"
+          exit 1
       - name: Print last 30 seconds of application logs
         if: failure() && env.UDID != ''
         run: |
