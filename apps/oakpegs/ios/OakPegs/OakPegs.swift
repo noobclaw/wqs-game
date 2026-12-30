@@ -14,7 +14,13 @@ import StoreKit
         }
     }
     var body: some Scene {
-        WindowGroup { TableView().ignoresSafeArea().statusBarHidden(true) }
+        WindowGroup {
+            TableView()
+                .background(Color(red: 0.063, green: 0.176, blue: 0.137))
+                .ignoresSafeArea()
+                .preferredColorScheme(.dark)
+                .statusBarHidden(true)
+        }
     }
 }
 
@@ -23,9 +29,10 @@ final class Files: NSObject, WKURLSchemeHandler {
     private var active = Set<ObjectIdentifier>()
     static func file(_ url: URL, root: URL) -> URL? {
         let base = root.standardizedFileURL
-        let candidate = base.appendingPathComponent(url.path).standardizedFileURL
-        guard url.scheme == "oak", url.host == "local",
-              candidate.path.hasPrefix(base.path + "/") else { return nil }
+        let rel = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard url.scheme == "oak", url.host == "local", !rel.isEmpty else { return nil }
+        let candidate = base.appendingPathComponent(rel).standardizedFileURL
+        guard candidate.path.hasPrefix(base.path + "/") else { return nil }
         return candidate
     }
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
@@ -44,11 +51,8 @@ final class Files: NSObject, WKURLSchemeHandler {
                 guard let data else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
                 let mime = ["js":"application/javascript", "html":"text/html", "css":"text/css", "png":"image/png"][file.pathExtension] ?? "application/octet-stream"
                 let text = ["js","html","css"].contains(file.pathExtension)
-                let type = mime + (text ? "; charset=utf-8" : "")
-                guard let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
-                    headerFields: ["Content-Type": type, "Content-Length": String(data.count)]) else {
-                    task.didFailWithError(URLError(.badServerResponse)); return
-                }
+                let response = URLResponse(url: url, mimeType: mime, expectedContentLength: data.count,
+                                           textEncodingName: text ? "utf-8" : nil)
                 task.didReceive(response)
                 if !stoppedTasks.contains(id) { task.didReceive(data) }
                 if !stoppedTasks.contains(id) { task.didFinish() }
@@ -202,9 +206,9 @@ struct TableView: UIViewRepresentable {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "oak")
         let view = WKWebView(frame: .zero, configuration: config)
-        view.isOpaque = true
-        view.backgroundColor = UIColor(red: 0.063, green: 0.176, blue: 0.137, alpha: 1)
-        view.scrollView.backgroundColor = view.backgroundColor
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.scrollView.backgroundColor = .clear
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.bounces = false
         context.coordinator.begin(view)

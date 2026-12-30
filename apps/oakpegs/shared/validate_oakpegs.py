@@ -51,7 +51,9 @@ check(len(set(plist["UISupportedInterfaceOrientations~ipad"])) == 4, "iPad")
 contains(ios.parent/"project.yml", 'TARGETED_DEVICE_FAMILY: "1"', 'PRODUCT_BUNDLE_IDENTIFIER: '+app, 'type: folder')
 contains(ios.parent/"signing.py", app, '32LC7XDUPD')
 swift=ios/"OakPegs.swift"
-contains(swift, sku, privacy, "WKURLSchemeHandler", "stoppedTasks", "; charset=utf-8", "isOpaque = true",
+contains(swift, sku, privacy, "WKURLSchemeHandler", "stoppedTasks", "URLResponse(url: url, mimeType: mime",
+         'textEncodingName: text ? "utf-8" : nil', "view.isOpaque = false",
+         "view.backgroundColor = .clear", "view.scrollView.backgroundColor = .clear",
          "mediaTypesRequiringUserActionForPlayback = []", "WKUIDelegate", "AppStore.sync()", "StoreKit.Transaction.updates",
          "AppStore.requestReview", "SKStoreReviewController", "lastPhase", "lastOwned",
          "AVAudioSession.sharedInstance()", "setCategory(.ambient, options: [.mixWithOthers])", "setActive(true)")
