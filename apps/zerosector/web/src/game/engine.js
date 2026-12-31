@@ -1,23 +1,28 @@
+import {fieldOffers,fieldGuns,modes} from '../core/modes.js'
+import {augments,rollDraft} from '../core/augments.js'
+import {names} from '../core/i18n.js'
 import {rangeWorld,rangeDummies,rangeStats,recordHit,updateDps} from '../core/range.js'
-import {talentBonuses,melees,rankInfo,combatPower} from '../core/progression.js'
+import {talentBonuses,melees,rankInfo,combatPower,masteredGun} from '../core/progression.js'
 import {bossArchetypes,crimsonRelics} from '../core/bosses.js'
-import {world,slide,blocked,mapList} from '../core/map.js'
+import {world,slide,blocked,mapList,maps} from '../core/map.js'
 import {grid,packs,safes,container,auto,secure} from '../core/inventory.js'
 import {appraiseTime,items} from '../core/items.js'
-import {guns,tacticalGuns,armor,effectiveGun,dist,angle,damage,blast,detonate,mount} from '../core/combat.js'
-import {helmets,rigStats,maxArmor,skillCooldown} from '../core/equipment.js'
+import {guns,tacticalGuns,armor,dist,angle,damage,blast,detonate,mount} from '../core/combat.js'
+import {stockCap,helmets,rigStats,maxArmor,skillCooldown} from '../core/equipment.js'
 import {advance,pull,newExit} from '../core/extraction.js'
 import {buffs} from '../core/hideout.js'
 import {questReady} from '../core/quests.js'
 import {settle,clearSector,openPoint} from '../core/save.js'
-import {squad,alert,think} from './ai.js'
+import {squad,alert,think,spawnPoints,deploymentCells} from './ai.js'
 import {operators} from '../core/operators.js'
 import {travel} from './ballistics.js'
 import {ray,clear} from './vision.js'
 const inside=(b,p)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
+const choose=list=>list[Math.floor(Math.random()*list.length)]
+const knifeKit={gun:'m9',sidearm:'m9',level:1,ap:50,helmet:0,rig:0,med:3,smoke:2,frag:1,stim:0,plate:0}
 const random=()=>Math.random()*2-1
 function weaponStats(id,save){
- const w=effectiveGun(id,save.mods),tb=talentBonuses(save)
+ const w=masteredGun(save,id),tb=talentBonuses(save)
  if(tb.dmgMul===1&&tb.rateMul===1&&!tb.critBonus)return w
  return {...w,damage:w.damage*tb.dmgMul,rate:w.rate*tb.rateMul,reload:w.reload*tb.reloadMul,
   critBonus:tb.critBonus,critMultAdd:tb.critMultAdd}
@@ -36,6 +41,21 @@ const treatments={
 export class Raid{
  constructor(save,sound,{range=false}={}){
   this.isRange=range
+  this.mode=range?'range':save.mode??'extract'
+  this.arena=this.mode==='blitz'||this.mode==='bossrush'
+  this.wave=this.rushRound=this.breather=0
+  this.waveMult=1
+  this.augments={};this.draft=null;this.berserk=this.missileShots=0
+  this.projectiles=[];this.groundWeapons=[]
+  this.terminal=this.hvt=this.fieldShop=this.cashOut=null
+  this.fieldShopOpen=false
+  if(this.mode==='knife'){
+   // Keep the persistent profile safe even if the page reloads mid-raid.
+   this.fieldGun=knifeKit.gun
+   this.profile=save
+   this.protectedGear=Object.fromEntries(Object.keys(knifeKit).map(k=>[k,save[k]]))
+   save={...save,...knifeKit,mods:{muzzle:0,mag:0,optic:0,ammo:0}}
+  }
   if(range){
    save=structuredClone(save)
    this.rangeStats=rangeStats()
@@ -61,7 +81,8 @@ export class Raid{
   this.save=save
   this.sound=sound
   this.map=range?rangeWorld():world(save.map,{lootBonus:save.chip==='greed'?.18:0})
-  if(!range&&save.corpse?.map===this.map.id){
+  if(this.mode==='blitz')this.map.duration=Infinity
+  if(!range&&!this.profile&&save.corpse?.map===this.map.id){
    const {gun,sidearm,level,ap,items,x,y}=save.corpse
    // Twelve 2x2 items must fit even when the current backpack is smaller.
    const g=grid(8,6)
@@ -69,10 +90,14 @@ export class Raid{
    this.corpse={type:'corpse',...openPoint(this.map,x,y),g,opened:false,corpseGear:{gun,sidearm,level,ap}}
    this.map.boxes.push(this.corpse)
   }
-  this.enemies=range?rangeDummies():squad(this.map)
+  this.enemies=range?rangeDummies():this.arena?[]:squad(this.map)
   this.p={...this.map.spawn,a:0,hp:this.buffs.maxHp,level:save.level,armor:save.ap,team:0}
   this.gun=save.gun
   this.weapons={[save.gun]:load(save.gun,save),[save.sidearm]:load(save.sidearm,save)}
+  if(this.profile){
+   this.mag.ammo=this.mag.reserve=this.raidFragBonus=0
+   this.holstered=true
+  }
   this.stimTime=0
   this.pack=grid(...packs[save.pack])
   this.safe=grid(...safes[save.safe])
@@ -83,9 +108,172 @@ export class Raid{
   this.bullets=[];this.mx=this.my=this.stride=this.ads=0;this.fx=[];this.marks=[];this.smoke=[]
   for(const k of ['clock','shake','freeze','slow','cool','skill','buff','dash','roll','heal','reload','recoil','hit','kills','hurt','noticeTime','beat','siren','gold','step'])this[k]=0
   this.stamina=this.buffs.maxStamina
-  this.guide=!range&&save.tutorial?1:0
+  this.guide=this.mode==='extract'&&save.tutorial?1:0
+  if(!range){
+   this.placeStations()
+   if(this.arena)this.spawnRound()
+   if(this.profile)this.notice(...modes.knife.hint)
+  }
   this.aimDistance=230
   this.nearby()
+ }
+ placeStations(){
+  const m=this.map,occupied=[...m.boxes,m.spawn,m.lever,...m.exits]
+  const station=(p,type)=>{
+   let nearest,distance=Infinity
+   for(const cell of deploymentCells(m)){
+    const d=dist(p,cell)
+    if(d>=distance||blocked(m,cell.x,cell.y,24)||occupied.some(o=>dist(o,cell)<=100))continue
+    distance=d;nearest=cell
+   }
+   const pos=openPoint(m,nearest.x,nearest.y)
+   occupied.push(pos)
+   return {...pos,type}
+  }
+  if(!this.arena)this.terminal={...station(m.squad.find(u=>u.type==='boss'),'hack'),progress:0,started:false,done:false}
+  this.fieldShop=station({x:1280,y:960},'shop')
+ }
+ spawnRound(){
+  const blitz=this.mode==='blitz',m=this.map
+  let types,stats=m.bossStats,scale=1
+  this.breather=0
+  if(blitz){
+   this.wave++
+   types=Array.from({length:4+Math.min(8,this.wave)},(_,i)=>i<Math.floor(this.wave/2)?'elite':'guard')
+   if(this.wave%3===0)types.push('boss')
+   scale=1+(this.wave-1)*.12
+  }else{
+   const n=++this.rushRound,escort=n===1?'guard':'elite'
+   types=['boss',escort,escort]
+   if(n===2){
+    this.bossArchetype=choose(['marksman','juggernaut','tech','pyro'].filter(id=>id!==this.bossArchetype))
+    this.map.bossName=['超载 · '+m.bossName[0],'Overcharged '+m.bossName[1]]
+    scale=1.25
+   }else if(n===3){
+    this.bossArchetype='apex'
+    m.bossName=['零号主宰','ZERO PRIME']
+    stats=maps.vault.bossStats
+   }
+  }
+  const points=spawnPoints(m,this.p,types.length,380)
+  this.enemies=squad({...m,bossStats:stats,squad:types.map((type,i)=>({...points[i],type}))})
+  for(const u of this.enemies){
+   u.focus=5;u.heard={x:this.p.x,y:this.p.y}
+   if(!blitz&&u.type!=='boss')continue
+   u.hp=u.max=Math.round(u.max*scale)
+   u.armor=u.maxArmor=Math.round(u.maxArmor*scale)
+  }
+ }
+ resupply(fraction,refillMags=false){
+  const p=this.p
+  p.hp=Math.min(this.buffs.maxHp,p.hp+Math.round(this.buffs.maxHp*fraction+1e-9))
+  p.armor=Math.min(this.maxArmor,p.armor+Math.round(this.maxArmor*fraction+1e-9))
+  for(const mag of Object.values(this.weapons)){
+   mag.reserve=Math.round(mag.stats.mag*5*(1+rigStats(this.save).reserve/100))
+   if(refillMags)mag.ammo=mag.stats.mag
+  }
+  if(refillMags)this.reload=this.pump=0
+  this.effect('healBurst',p,.55)
+ }
+ clearRound(boss){
+  if(this.breather||this.result||!this.p.hp)return
+  if(this.mode==='blitz'){
+   this.waveMult=+(1+this.wave*.3).toFixed(2)
+   this.save.bestWave=Math.max(this.save.bestWave,this.wave)
+   this.cashOut??={...this.map.spawn,id:'₡',type:'cash',hold:3}
+   const n='WAVE '+this.wave,m=' ×'+this.waveMult.toFixed(2)
+   this.notice(n+' 清除 · 收益倍率'+m,n+' CLEAR · PAYOUT'+m)
+   this.resupply(.25)
+   this.breather=2.8
+  }else{
+   if(this.rushRound===3)return this.finish(true)
+   for(const u of this.enemies)u.hp=0
+   this.shower(boss,Math.round(3500*this.map.lootMult))
+   this.resupply(.35,true)
+   this.breather=2.2
+   this.notice('第 '+this.rushRound+' 轮击破 · 补给完成','ROUND '+this.rushRound+' CLEAR · Resupplied')
+  }
+  this.openDraft()
+ }
+ openDraft(){
+  if(this.isRange||this.result)return false
+  const cards=rollDraft(this.augments)
+  this.draft=cards.length?cards:null
+  return !!this.draft
+ }
+ pickAugment(index){
+  const id=this.draft?.[index]
+  if(!Number.isInteger(index)||!id||this.result)return
+  const lv=this.augments[id]=Math.min(3,(this.augments[id]||0)+1)
+  this.draft=null
+  const {icon,zh,en}=augments[id]
+  this.notice(icon+' 强化 · '+zh+' Lv.'+lv,icon+' '+en+' Lv.'+lv)
+  this.sound.powerUp?.()
+ }
+ buyField(id){
+  if(this.result||this.isRange||!this.fieldShopOpen||!Object.hasOwn(fieldOffers,id))return false
+  const {price}=fieldOffers[id]
+  if(this.bountyEarned<price)return this.reject('局内赏金不足','Insufficient raid bounty')
+  if(id==='draft'&&!this.openDraft())return this.reject('强化已满','Augments maxed')
+  this.bountyEarned-=price
+  this.fieldShopOpen=false
+  if(id==='heal'){
+   this.cancelHeal();this.bleed=0;this.resupply(1)
+  }else if(id==='airstrike'){
+   const point=this.targetPoint(Infinity)
+   for(const [n,i] of [0,-1,1].entries())this.scheduleStrike({x:point.x+i*85,y:point.y},.45+n*.18)
+  }
+  this.sound.powerUp?.()
+  return true
+ }
+ dropWeapon(p){
+  const id=choose(fieldGuns)
+  this.groundWeapons.push({type:'firearm',id,x:p.x,y:p.y})
+ }
+ equipField(drop){
+  this.groundWeapons.splice(this.groundWeapons.indexOf(drop),1)
+  this.gun=this.fieldGun=this.save.gun=drop.id
+  this.save.mods={muzzle:2,mag:2,optic:2,ammo:2}
+  this.weapons[this.gun]=load(this.gun,this.save)
+  this.power=combatPower(this.save)
+  this.reload=this.pump=this.coolShot=this.recoil=0
+  this.holstered=false;this.cancelHeal()
+  this.sound.play('clipload2')
+  this.notice('拾取 '+this.stats.name+' Mk.II','Equipped '+this.stats.name+' Mk.II')
+  this.nearby()
+ }
+ startHack(){
+  const m=this.map,t=this.terminal
+  t.started=true;this.sound.alarm()
+  const points=spawnPoints(m,t,3,285)
+  for(const u of squad({...m,squad:points.map(p=>({...p,type:'guard'}))})){
+   this.enemies.push({...u,index:this.enemies.length,reinforce:true,focus:10,heard:t})
+  }
+  this.notice('警报 · 破解中 10s','Alarm · Hacking 10s')
+  this.nearby()
+ }
+ updateEvents(dt){
+  const m=this.map,t=this.terminal
+  if(t.started&&!t.done){
+   t.progress+=dt
+   if(t.progress>=10-1e-9){
+    t.progress=10;t.done=true
+    this.effect('jackpot',t,.8)
+    this.shower(t,Math.round(20000*m.lootMult))
+    const pos=openPoint(m,t.x+48,t.y,(x,y)=>!blocked(m,x,y)&&dist(t,{x,y})>=34&&clear(this,t,{x,y},false))
+    m.boxes.push(container('safe',pos.x,pos.y,m.tierBoost))
+    this.notice('破解完成 · 加密保险柜已解锁','Hack complete · Safe delivered')
+    this.sound.gold()
+   }
+  }
+  if(!this.hvt&&this.clock>=42-1e-9){
+   const [pos]=spawnPoints(m,m.exits[0],1,1250,p=>dist(p,m.spawn)>=520)
+   const [u]=squad({...m,squad:[{...pos,type:'elite'}]})
+   u.hp=u.max=180+m.stage*18;u.armor=u.maxArmor=120+m.stage*12
+   u.hvt=true;u.index=this.enemies.length
+   this.hvt=u;this.enemies.push(u)
+   this.notice('👑 黄金运输官现身！在他逃离前截杀夺宝','👑 Golden courier spotted! Intercept before exit A')
+  }
  }
  applyBonuses(save){
   this.buffs=buffs(save)
@@ -165,13 +353,26 @@ export class Raid{
  get adsZoom(){return 1+this.ads*((this.stats.cls==='dmr'?1.26:1.111)*(this.stats.zoom??1)-1)}
  get sightScale(){return this.save.op===0?1+.15*this.ads:1}
  get cameraZoom(){return this.adsZoom*this.sightScale}
- get zone(){return this.map.exits.find(e=>dist(e,this.p)<96)}
+ get zone(){return this.arena?(this.cashOut&&dist(this.cashOut,this.p)<96?this.cashOut:null):this.map.exits.find(e=>dist(e,this.p)<96)}
  get confirmDrop(){return this.zone?.id==='C'&&!this.ex.dropped&&!this.near?.corpseGear}
  get overlay(){return !!(this.loot||this.fullMap)}
  nearby(){
-  const list=[...this.map.boxes,this.map.lever].filter(o=>dist(o,this.p)<94&&clear(this,this.p,o,false))
-  const priority=b=>b.corpseGear?-1:b.opened&&!b.g.list.length?1:0
-  this.near=list.sort((a,b)=>priority(a)-priority(b)||dist(a,this.p)-dist(b,this.p))[0]
+  const extras=[...this.groundWeapons,this.fieldShop]
+  if(!this.arena)extras.push(this.map.lever)
+  if(this.terminal&&!this.terminal.started)extras.push(this.terminal)
+  const list=[...this.map.boxes,...extras.filter(Boolean)].filter(o=>dist(o,this.p)<94&&clear(this,this.p,o,false))
+  const priority=b=>b.type==='firearm'?-2:b.corpseGear?-1:b.opened&&!b.g.list.length?1:0
+  this.near=this.arena&&this.zone||list.sort((a,b)=>priority(a)-priority(b)||dist(a,this.p)-dist(b,this.p))[0]
+ }
+ promptLabel(tr){
+  const n=this.near
+  if(this.confirmDrop)return tr('确认丢弃主背包并撤离','Confirm pack loss & extract')
+  if(n===this.map.lever)return tr('拉闸 · B','Power B')
+  if(n===this.terminal)return tr('启动破解 · 10s','Hack · 10s')
+  if(n===this.fieldShop)return tr('战地补给 · B','Field shop · B')
+  if(n===this.cashOut)return tr('撤离锁利','Cash out')+' ×'+this.waveMult.toFixed(2)
+  if(n.type==='firearm')return guns[n.id].name+' Mk.II'
+  return tr(...(n.type==='boss'?this.map.bossName:names[n.type]))
  }
  notice(zh,en){this.message=[zh,en];this.noticeTime=2.25}
  reject(zh,en,double=false){
@@ -237,11 +438,12 @@ export class Raid{
   return this.clock<this.combatUntil?2:1
  }
  release(){this.keys.clear();this.touchMove=null;this.touchSprint=false;this.aiming=this.firing=this.tap=false}
- close(){this.loot=null;this.fullMap=false;this.release()}
+ close(){this.fieldShopOpen=false;this.loot=null;this.fullMap=false;this.release()}
  open(box){
   this.release()
   this.loot=box||{g:grid(5,4),empty:true}
   if(box?.corpseGear)this.recover(box)
+  if(this.profile&&box?.type==='weapon'&&!box.opened)this.dropWeapon(box)
   if(box)box.opened=true
   this.sound.play('clipload1',.35,1.45)
  }
@@ -279,6 +481,13 @@ export class Raid{
  key(k){
   if(this.result)return
   const p=this.p,s=this.save
+  if(/^Digit[678]$/.test(k))return this.pickAugment(Number(k.at(-1))-6)
+  if(!this.isRange&&k==='KeyB'){
+   if(this.overlay)this.close()
+   this.fieldShopOpen=!this.fieldShopOpen
+   return
+  }
+  if(this.fieldShopOpen&&k==='Escape'){this.fieldShopOpen=false;return}
   if(this.overlay){
    if(['Escape','Tab','KeyF','KeyM','KeyW','KeyA','KeyS','KeyD'].includes(k))this.close()
    if(!['KeyW','KeyA','KeyS','KeyD'].includes(k))return
@@ -298,6 +507,11 @@ export class Raid{
   if(k==='Tab')this.open()
   if(k==='KeyM'){this.release();this.fullMap=true}
   if(k==='KeyF'){
+   if(!this.near||dist(this.near,p)>=94||this.groundWeapons.length)this.nearby()
+   if(this.cashOut&&this.zone){this.ex.id=this.cashOut.id;return this.finish(true)}
+   if(this.near&&this.near===this.terminal)return this.startHack()
+   if(this.near&&this.near===this.fieldShop)return this.key('KeyB')
+   if(this.near?.type==='firearm')return this.equipField(this.near)
    if(this.confirmDrop){
     this.pack=grid(0,0);advance(this.ex,'C',0,true,this.map.exits)
     this.sound.play('clipload1')
@@ -370,6 +584,10 @@ export class Raid{
   this.meleeSwing=this.meleeSwingMax
   if(ambush){this.cloak=0;this.effect('ambush',p,.52)}
   this.sound.slash?.(id)
+  if(this.augments.bladewave){
+   this.projectiles.push({type:'bladewave',x:p.x,y:p.y,a:p.a,left:320,speed:980,hits:new Set(),
+    damage:Math.round(w.damage*this.tb.dmgMul*(.5+.25*this.augments.bladewave)),pen:w.pen})
+  }
   this.effect('slash',p,.30,{a:p.a,range:w.range,arc:w.arc,color:w.color,id})
   const reaches=u=>dist(p,u)<=w.range&&Math.cos(angle(p,u)-p.a)>=Math.cos(w.arc*Math.PI/360)-1e-9&&clear(this,p,u,false)
   for(const u of this.enemies)if(u.hp&&reaches(u)){
@@ -505,7 +723,15 @@ export class Raid{
   this.ignite(b,b.radius)
  }
  land(point,f){
-  if(f.frag)return this.explode(point,this.p)
+  if(f.mini)return this.splash(point,90,Math.round(180*.65))
+  if(f.frag){
+   this.explode(point,this.p)
+   if(this.augments.cluster)for(let i=0;i<3;i++){
+    const a=i*2*Math.PI/3
+    this.effect('grenade',point,.45,{dx:Math.cos(a)*72,dy:Math.sin(a)*72,frag:true,mini:true})
+   }
+   return
+  }
   if(!f.payload)return this.cloud(point)
   this.sound.play('bang_08',.65,f.payload==='flashbang'?1.6:.8)
   if(f.payload==='thermite'){
@@ -628,12 +854,35 @@ export class Raid{
   const mult=' ×'+this.streakMult.toFixed(2)
   this.killBanner={zh,en,color,subZh:this.streakCount+' 连杀 · 赏金'+mult,subEn:this.streakCount+' KILLS · BOUNTY'+mult,t:2.2,max:2.2}
  }
+ shower(p,total,count=6){
+  for(let i=0;i<count;i++){
+   const a=i*2*Math.PI/count
+   const cash=Math.floor(total*(i+1)/count)-Math.floor(total*i/count)
+   this.orbs.push({x:p.x+Math.cos(a)*32,y:p.y+Math.sin(a)*32,t:0,speed:85,cash,xp:0})
+  }
+ }
  rewardKill(u){
   const [base,xp]=({guard:[650,35],elite:[1400,75],rival:[2000,100],boss:[8500,320]})[u.type]??[650,35]
   this.streakCount++
   this.streakTimer=5.5
   const cash=Math.round(base*this.map.lootMult*this.streakMult*this.tb.bountyMul)
   this.orbs.push({x:u.x,y:u.y,cash,xp:Math.round(xp*this.map.lootMult),t:0})
+  const {berserk,goldrush}=this.augments
+  if(goldrush)this.shower(u,Math.round(cash*.65*goldrush),4)
+  if(berserk&&this.p.hp){
+   this.p.hp=Math.min(this.buffs.maxHp,this.p.hp+18*berserk)
+   this.p.armor=Math.min(this.maxArmor,this.p.armor+22*berserk)
+   this.berserk=2.2*berserk
+  }
+  if(!this.arena&&this.kills%5===0&&!this.draft)this.openDraft()
+  if(u.hvt){
+   this.shower(u,Math.round(18000*this.map.lootMult))
+   const s=this.save
+   s.keycard=Math.min(stockCap(s,'keycard'),s.keycard+1)
+   if(this.profile)this.profile.keycard=s.keycard
+   this.effect('jackpot',u,.8)
+   this.notice('👑 运输官截获 · 金库红卡','👑 Courier intercepted · Vault keycard')
+  }
   const n=Math.min(5,this.streakCount)
   if(u.type==='boss')this.banner('首领击破','BOSS SLAIN','#ff9461')
   else if(n>=2)this.banner(...[['双杀','DOUBLE KILL'],['三杀','TRIPLE KILL'],['疯狂杀戮','RAMPAGE'],['无人可挡','UNSTOPPABLE']][n-2])
@@ -663,8 +912,8 @@ export class Raid{
    return true
   })
  }
- strike(t,raw,a,source,pierce=0,crit=false){
-  if(!t.hp||t===this.p&&this.dash)return
+ strike(t,raw,a,source,pierce=0,crit=false,secondary=false){
+  if(this.result||!t.hp||t===this.p&&this.dash)return
   const incoming=t===this.p,me=source===this.p,en=this.save.lang==='en'
   if(incoming&&Number.isFinite(a)){
    this.damageDirs.push({a:a+Math.PI,t:.9,max:.9})
@@ -721,7 +970,15 @@ export class Raid{
    this.hit=.14;this.punch(t.hp?2:6)
    this.sound.tone(t.hp?850:1270,.085,.12,260)
   }
-  if(incoming||t.hp)return
+  if(me&&!secondary&&this.augments.lightning&&Math.random()<.2*(1+this.augments.lightning)){
+   const targets=this.enemies.filter(u=>u!==t&&u.hp&&dist(t,u)<=220).sort((a,b)=>dist(a,t)-dist(b,t))
+   for(const u of targets.slice(0,2)){
+    this.effect('lightning',t,.22,{dx:u.x-t.x,dy:u.y-t.y})
+    this.strike(u,Math.round(raw*.45),angle(t,u),source,0,false,true)
+    u.stun=Math.max(u.stun||0,.35)
+   }
+  }
+  if(this.result||incoming||t.hp)return
   if(t.isDummy){
    const ttk=this.rangeStats.lastTtk=Math.max(.01,this.clock-(t.firstHitAt||this.clock))
    t.respawnAt=this.clock+1.6
@@ -743,7 +1000,12 @@ export class Raid{
    text(en?'ELIMINATED':'击杀 +1','#ffdc81',3,true)
    if(t.type==='boss')this.boss=true
   }
-  const box=container(t.type,t.x,t.y,this.map.tierBoost)
+  if(this.profile&&['elite','rival','boss'].includes(t.type)&&Math.random()<.45)this.dropWeapon(t)
+  if(this.arena){
+   if(this.mode==='bossrush'&&t.type==='boss')this.clearRound(t)
+   return
+  }
+  const box=container(t.hvt?'boss':t.type,t.x,t.y,this.map.tierBoost)
   if(t.type==='boss'&&this.bossArchetype==='apex'){
    // Repack after replacing slot zero, since relic footprints can differ.
    const loot=box.g.list.slice(1)
@@ -779,6 +1041,50 @@ export class Raid{
  eject(u,id){
   this.effect('shell',mount(u,id).port,.48,{id,a:u.a+2.05+random()*.38,hull:guns[id].cls==='shotgun'})
  }
+ nearest(point,radius=Infinity,skip){
+  let best
+  for(const u of this.enemies){
+   if(!u.hp||skip?.has(u))continue
+   const d=dist(point,u)
+   if(d<=radius){best=u;radius=d}
+  }
+  return best
+ }
+ splash(point,radius,raw){
+  this.effect('burst',point,.38,{radius})
+  this.sparks(point,10,'#ff8738')
+  for(const u of this.enemies)if(u.hp&&dist(point,u)<=radius)
+   this.strike(u,raw,angle(point,u),this.p,0,false,true)
+  this.ignite(point,radius)
+ }
+ updateProjectiles(dt){
+  this.projectiles=this.projectiles.filter(b=>{
+   const step=Math.min(b.left,dt*b.speed)
+   if(b.type==='missile'){
+    if(!b.target.hp)b.target=this.nearest(b)
+    if(!b.target)return false
+    b.age+=dt
+    const d=dist(b,b.target)
+    b.a=angle(b,b.target)+.75*Math.max(0,1-b.age*3)*Math.min(1,d/100)
+    b.trail.unshift({x:b.x,y:b.y})
+    if(b.trail.length>10)b.trail.pop()
+    if(d<=step+16||b.left<=step){
+     this.splash(b,95,b.damage)
+     this.sound.play('bang_08',.45)
+     return false
+    }
+   }
+   b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;b.left-=step
+   if(b.type==='bladewave'){
+    for(const u of this.enemies)if(u.hp&&!b.hits.has(u)&&dist(u,b)<=46){
+     b.hits.add(u)
+     this.strike(u,b.damage,b.a,this.p,b.pen)
+    }
+    this.ignite(b,46)
+   }
+   return b.left>0
+  })
+ }
  travel(b,step){return travel(this,b,step)}
  fire(u,id,a,error=0,sniper=false){
   const me=u===this.p
@@ -792,13 +1098,18 @@ export class Raid{
    this.effect('ambush',u,.52)
    this.effect('number',u,.86,{height:2,str:this.save.lang==='en'?'AMBUSH CRIT':'暗杀暴击',color:'#ffdb79',big:true,row:0,vx:0})
   }
+  if(me&&this.augments.missile&&++this.missileShots>=7-this.augments.missile){
+   this.missileShots=0
+   const target=this.nearest(u)
+   if(target)this.projectiles.push({type:'missile',x:u.x,y:u.y,a,target,trail:[],age:0,left:3600,speed:720,damage:85*this.augments.missile})
+  }
   if(me)this.holstered=false
   if(me||u.target===this.p)this.combatUntil=this.clock+5
   u.a=a
   const {tip,reach}=mount(u,id)
   const volume=me?1:Math.max(.025,.5-dist(u,this.p)/1600)
   this.sound.shot(id,volume)
-  this.effect('flash',tip,.092,{id,a,spin:Math.random()*Math.PI*2,frame:this.frame,heavy:n>1||w.cls==='dmr'||id==='deagle'})
+  this.effect('flash',tip,.092,{id,a,masteryColor:w.masteryColor,spin:Math.random()*Math.PI*2,frame:this.frame,heavy:n>1||w.cls==='dmr'||id==='deagle'})
   this.effect('wisp',tip,.52,{a})
   if(n>1)this.effect('ring',tip,.21,{r:68,color:'#ffd393'})
   if(id==='m870'&&me)this.pump=.68
@@ -818,6 +1129,7 @@ export class Raid{
    const spread=n>1?w.spread*((i+.5+random()*.33)/n*2-1):
     !me?error:Object.hasOwn(tacticalGuns,id)&&w.spread?random()*w.spread:0
    const b={x:u.x,y:u.y,id,source:u,stats:w,sniper,ambush,deadeye,hawk,left:w.range,a,dx:Math.cos(a),dy:Math.sin(a)}
+   if(w.masteryColor)b.masteryColor=w.masteryColor
    if(!this.travel(b,reach))continue
    b.a+=spread;b.dx=Math.cos(b.a);b.dy=Math.sin(b.a)
    b.start=b.left
@@ -833,6 +1145,21 @@ export class Raid{
    for(const o of this.orbs)this.collect(o,false)
    this.orbs.length=0
   }
+  if(this.mode==='blitz'){
+   if(success){
+    this.bountyEarned=Math.round(this.bountyEarned*this.waveMult)
+    this.result.secured.push(choose(['chip','black','crest']))
+   }else{
+    for(const o of this.orbs)this.xpEarned+=o.xp
+    this.bountyEarned=0
+   }
+  }else if(success&&this.mode==='bossrush'){
+   this.result.exit='ZERO PRIME'
+   this.result.secured.push(choose(crimsonRelics))
+   this.bountyEarned+=Math.round(25000*this.map.lootMult)
+   s.bestBossRush=Math.min(s.bestBossRush||Infinity,Math.max(.01,+this.clock.toFixed(2)))
+  }else if(success&&this.profile)this.bountyEarned=Math.round(this.bountyEarned*1.6)
+  this.draft=null
   const xpGain=this.xpEarned+(success?Math.round(180*this.map.lootMult):0)
   const levelBefore=rankInfo(s.xp).level
   s.xp=Math.min(1e10,s.xp+xpGain)
@@ -842,7 +1169,7 @@ export class Raid{
   const ready=questReady(s)
   this.result.income=this.buffs.passiveIncome
   if(this.temporaryArmor){this.p.level=0;this.p.armor=Math.min(this.p.armor,this.maxArmor)}
-  if(!success){
+  if(!success&&!this.profile){
    const items=this.pack.list.slice(0,12).map(i=>i.id)
    const {gun,sidearm}=s,{x,y,level}=this.p
    const ap=Math.min(this.p.armor,armor[level])
@@ -858,12 +1185,16 @@ export class Raid{
   }
   else this.sound.tone(146,.92,.28,36)
   this.result.questCompleted=!ready&&questReady(s)
+  if(this.profile){
+   Object.assign(s,this.protectedGear,{mods:this.profile.mods})
+   this.save=Object.assign(this.profile,s)
+  }
  }
  dropSupply(){
   if(this.airdrop)return
   const map=this.map
   const clearSite=(x,y)=>!blocked(map,x,y,38)&&!map.buildings.some(b=>inside(b,{x,y}))&&
-   [...map.boxes,map.lever,...map.exits].every(b=>dist(b,{x,y})>96)
+   [...map.boxes,map.lever,...map.exits,this.terminal,this.fieldShop].filter(Boolean).every(b=>dist(b,{x,y})>96)
   // Walk a 32px grid out from the center, keeping the crate away from roofs and props.
   let point=map.airdropPoint
   if(!point||!clearSite(point.x,point.y)){
@@ -923,7 +1254,7 @@ export class Raid{
   if(this.isRange)this.updateRange(dt)
   const p=this.p,s=this.save
   const enemyDt=dt-.7*Math.min(dt,this.bulletTime)
-  for(const k of ['meleeCool','meleeSwing','empSlow','streakTimer','cool','buff','ultCool','shield','empCooldown','brace','cloak','overdrive','bulletTime','rush']){
+  for(const k of ['berserk','meleeCool','meleeSwing','empSlow','streakTimer','cool','buff','ultCool','shield','empCooldown','brace','cloak','overdrive','bulletTime','rush']){
    this[k]=this[k]<=dt+1e-9?0:this[k]-dt
   }
   this.updateRewards(dt)
@@ -980,15 +1311,24 @@ export class Raid{
    p.a=angle(p,this.aimPoint)
    this.aimDistance=dist(p,this.aimPoint)
   }
-  if(!this.isRange&&this.clock>=75&&!this.airdrop)this.dropSupply()
+  if(this.terminal){
+   if(this.clock>=75&&!this.airdrop)this.dropSupply()
+   this.updateEvents(dt)
+  }
   this.updateAbilities(dt)
-  if(!this.isRange)this.triggerStorm()
+  if(this.terminal)this.triggerStorm()
+  if(this.projectiles.length)this.updateProjectiles(dt)
+  if(this.result)return
   this.updateBleed(dt)
   if(!p.hp)return this.finish(false)
   this.nearby()
   const w=this.stats
   if((this.tap||this.firing&&w.auto)&&this.coolShot<=1e-9&&!this.overlay&&!this.reload&&!this.heal&&!this.dash){
-   if(this.mag.ammo){this.mag.ammo--;this.coolShot=(this.firing&&w.auto?this.coolShot:0)+w.rate/(this.overdrive?1.25:1);this.fire(p,this.gun,p.a)}
+   if(this.mag.ammo||this.berserk){
+    if(!this.berserk)this.mag.ammo--
+    this.coolShot=(this.firing&&w.auto?this.coolShot:0)+w.rate/(this.overdrive?1.25:1)/(this.berserk?1.2:1)
+    this.fire(p,this.gun,p.a)
+   }
    else{
     this.sound.play('singlebullet1',.6,1.6,.12);this.coolShot=.3;this.effect('number',p,.5,{str:'EMPTY',vx:0,row:0,color:'#ffb359'})
     if(this.mag.reserve)this.key('KeyR')
@@ -1038,6 +1378,19 @@ export class Raid{
    }
   }
   if(this.isRange)return
+  if(this.result)return
+  if(this.arena){
+   if(!p.hp||this.clock>=this.map.duration)return this.finish(false)
+   if(this.breather){
+    this.breather-=dt
+    if(this.breather<=1e-9)this.spawnRound()
+   }else if(this.mode==='blitz'&&!this.enemies.some(u=>u.hp))this.clearRound()
+   if(this.cashOut){
+    advance(this.ex,this.zone?.id,dt,false,[this.cashOut])
+    if(this.ex.done)this.finish(true)
+   }
+   return
+  }
   if(this.guide===1&&this.safe.list.length)this.guide=2
   if(this.guide===2&&this.kills)this.guide=3
   if(this.guide===3&&this.used)this.guide=4

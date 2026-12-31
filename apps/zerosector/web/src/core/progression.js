@@ -33,6 +33,10 @@ export function upgradeTalent(s,id){
  const lv=s.talents[id],cost=talentCost(id,lv)
  if(lv>=15||s.credits<cost)return false
  s.credits-=cost
+ return grantTalent(s,id)
+}
+export function grantTalent(s,id){
+ if(!Object.hasOwn(talentDefs,id)||s.talents[id]>=15)return false
  s.talents[id]++
  if(id==='vitality')s.ap=Math.min(maxArmor(s),s.ap+15)
  return true
@@ -57,12 +61,39 @@ export function equipMelee(s,id){
 export const bestPrimary=s=>s.ownedGuns.filter(id=>guns[id].slot==='primary'&&guns[id].price>guns[s.gun].price)
  .sort((a,b)=>guns[b].price-guns[a].price)[0]
 
+export function masteryLevel(s,id){
+ if(typeof id!=='string'||!Object.hasOwn(guns,id)||!Object.hasOwn(s.mastery??{},id))return 0
+ const lv=s.mastery[id]
+ return Number.isInteger(lv)&&lv>=1&&lv<=5?lv:0
+}
+export const masteryCost=(id,lv)=>Math.round((4500+guns[id].price*.22)*1.55**lv/100)*100
+export function forgeMastery(s,id){
+ if(typeof id!=='string'||!Object.hasOwn(guns,id)||!s.ownedGuns.includes(id))return false
+ const lv=masteryLevel(s,id),cost=masteryCost(id,lv)
+ if(lv>=5||!(s.credits>=cost))return false
+ s.credits-=cost
+ s.mastery??={}
+ s.mastery[id]=lv+1
+ return true
+}
+export const masteryBonus=lv=>({
+ dmgMul:1+.10*lv,reloadMul:Math.max(.75,1-.04*lv),
+ tracerColor:lv>=5?0xff3b7f:lv>=4?0x45faff:lv>=3?0xffdf54:null
+})
+// effectiveGun can return a shared catalogue entry. Keep unmodified weapons identical.
+export function masteredGun(s,id){
+ const w=effectiveGun(id,s.mods),lv=masteryLevel(s,id)
+ if(!lv)return w
+ const {dmgMul,reloadMul,tracerColor}=masteryBonus(lv)
+ return {...w,damage:w.damage*dmgMul,reload:w.reload*reloadMul,masteryColor:tracerColor}
+}
+
 export function combatPower(s){
  const tb=talentBonuses(s),blade=melees[s.melee]
  const levels=o=>Object.values(o).reduce((sum,n)=>sum+n,0)
  // Sustained damage over one magazine and a full reload, weighted for armor penetration.
  const dps=id=>{
-  const w=effectiveGun(id,s.mods)
+  const w=masteredGun(s,id)
   const cycle=w.mag*w.rate*tb.rateMul+w.reload*tb.reloadMul*(1-rigStats(s).reload/100)
   const crit=1+((w.critChance??0)+tb.critBonus)*(1+tb.critMultAdd)
   return w.damage*(w.pellets??1)*w.mag*crit*(1+w.penetration*.5)/cycle

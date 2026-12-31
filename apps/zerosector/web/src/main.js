@@ -1,3 +1,5 @@
+import {augments} from './core/augments.js'
+import {fieldOffers} from './core/modes.js'
 import {TouchControls} from './game/touch.js'
 import {guns} from './core/combat.js'
 import {operators} from './core/operators.js'
@@ -8,7 +10,7 @@ import {restore,accessible} from './core/save.js'
 import {buffs} from './core/hideout.js'
 import {value} from './core/inventory.js'
 import {maps,world} from './core/map.js'
-import {names,translate} from './core/i18n.js'
+import {cash,translate} from './core/i18n.js'
 import {Base,$,report,debriefAction,download,toast} from './game/ui.js'
 import {chart} from './game/chart.js'
 import {preload} from './game/assets.js'
@@ -65,13 +67,16 @@ const mouse={x:innerWidth*.74,y:innerHeight*.5}
 let g,panel,phase='lobby',previous=0,ready=false,radioStep
 const assets=preload().then(()=>ready=true).catch(()=>toast('PNG · '+translate(s.lang)('素材载入失败','Asset loading failed')))
 Object.defineProperty(window,'render_game_to_text',{value:()=>JSON.stringify({
+ mode:g?.mode??s.mode,wave:g?.wave??0,waveMult:g?.waveMult??1,rushRound:g?.rushRound??0,
+ augments:g?.augments??{},draft:g?.draft??null,terminalState:!g?.terminal?null:g.terminal.done?'complete':g.terminal.started?'hacking':'idle',
+ hvtActive:!!g?.hvt?.hp,fieldShopOpen:!!g?.fieldShopOpen,bestWave:s.bestWave,bestBossRush:s.bestBossRush,
  inRange:!!g?.isRange,rangeDps:g?.rangeStats?.dps??0,rangePeakDps:g?.rangeStats?.peakDps??0,
  rangeLastTtk:g?.rangeStats?.lastTtk??0,touchControls:s.touchControls,touchVisible:!!($('touch-hud')&&!$('touch-hud').hidden),
  xp:s.xp,level:rankInfo(s.xp).level,combatPower:combatPower(s),talents:s.talents,melee:g?.isRange?g.save.melee:s.melee,ownedMelees:s.ownedMelees,
- ownedGuns:s.ownedGuns,bountyEarned:g?.bountyEarned??0,streak:g?.streakCount??0,nextStage:g?.result?.nextStage??null,
+ ownedGuns:s.ownedGuns,mastery:s.mastery,cratePity:s.cratePity,bountyEarned:g?.bountyEarned??0,streak:g?.streakCount??0,nextStage:g?.result?.nextStage??null,
  bossArchetype:g?.bossArchetype??bossArchetypes[s.map],
  ultReady:!!g&&!g.ultCool,cloaked:!!g?.cloak,ultCool:g?.ultCool??0,cloak:g?.cloak??0,bulletTime:g?.bulletTime??0,overdrive:g?.overdrive??0,
- helmet:s.helmet,chestRig:s.rig,chip:s.chip,maxArmor:g&&!g.result?g.maxArmor:maxArmor(s),
+ helmet:g?.save.helmet??s.helmet,chestRig:g?.save.rig??s.rig,chip:s.chip,maxArmor:g&&!g.result?g.maxArmor:maxArmor(s),
  phase,op:g?.isRange?g.save.op:s.op,parts:s.parts,quest:s.quest,holstered:!!g?.holstered,meleeSwing:g?.meleeSwing??0,bleed:g?.bleed??0,
  storm:g?.stormState??'clear',sheltered:!!g?.sheltered,airdropActive:!!g?.airdrop?.g.list.length,corpseActive:!!g?.corpse?.corpseGear,
  mapStage:g?.map.stage??maps[s.map].stage,unlocked:s.unlocked,clearedCount:s.cleared.length,freeSelect:s.freeSelect,
@@ -94,17 +99,40 @@ function start(replay=false,range=false){
  g=new Raid(s,sound,{range});view.lx=view.ly=0;view.screen=view.prompt=null
  view.begin?.(g);view.death=0
  if(range)rangeToolbar()
- else{s.tutorial=false;persist()}
+ else{s.tutorial=g.save.tutorial=false;persist()}
  syncControls()
  if(range||g.touchVisible)g.touchAim={x:1,y:0}
  mouse.x=innerWidth*.74;mouse.y=innerHeight*.5
  previous=performance.now()
  sync()
 }
+function raidControls(tr){
+ const draft=$('draft-bar'),shop=$('field-shop'),toggle=$('supply-toggle')
+ const live=phase==='raid'&&!g.result
+ draft.hidden=!live||!g.draft
+ if(!draft.hidden&&draft.cards!==g.draft){
+  draft.cards=g.draft
+  draft.innerHTML=g.draft.map((id,i)=>{
+   const {icon,zh,en,effect}=augments[id],lv=g.augments[id]||0
+   return `<button data-act="augment:${i}"><kbd>${6+i}</kbd> ${icon} ${zh}<b>Lv.${lv}→${lv+1}</b><strong>${en}</strong><small>${tr(...effect)}</small></button>`
+  }).join('')
+ }
+ toggle.hidden=!live||g.overlay
+ const label='B · '+tr('战地补给','Field shop')
+ if(!toggle.hidden&&toggle.textContent!==label)toggle.textContent=label
+ shop.hidden=!live||!g.fieldShopOpen
+ const balance=s.lang+g.bountyEarned
+ if(!shop.hidden&&shop.balance!==balance){
+  shop.balance=balance
+  shop.innerHTML='<strong>'+tr('局内赏金','Raid bounty')+' '+cash(g.bountyEarned)+'</strong>'+
+   Object.entries(fieldOffers).map(([id,o])=>`<button data-act="supply:${id}" ${g.bountyEarned<o.price?'disabled':''}>${tr(o.zh,o.en)}<b>${cash(o.price)}</b></button>`).join('')
+ }
+}
 function sync(){
  syncControls()
  if(g.isRange&&rangeGun&&rangeGun.value!==g.gun)rangeGun.value=g.gun
  const t=translate(s.lang)
+ raidControls(t)
  if(!g.loot&&panel){panel.cancel();panel=null}
  const live=inField()
  $('overlay').hidden=!live||!g.overlay
@@ -118,10 +146,19 @@ function sync(){
   panel.paint()
  }else if(g.fullMap){
   if(!$('bigmap'))$('overlay').innerHTML=`<article class="map"><div class="cap">${t('战术地图','Tactical map')} · ${g.map.code} ${t(g.map.zh,g.map.en)}<button data-act="interact">M　×</button></div><canvas id="bigmap"></canvas><small>A　${t('常规 6秒','Hold 6s')}　　 B　${t('拉闸 4秒','Power 4s')}　　 C　${t('丢包 3秒','Drop pack 3s')}</small></article>`
-  chart($('bigmap'),g.map,s.lang,g)
+  if(g.arena){
+   const tip=$('overlay').querySelector?.('small')
+   if(tip)tip.textContent=g.wave?t('清除波次后返回空降区 · 按 F 锁利','Clear a wave and press F at insertion'):t('连续击破三位首领','Defeat three bosses')
+  }
+  const pins=g.arena?[]:[...g.map.exits]
+  if(g.cashOut)pins.push({...g.cashOut,zh:'撤离锁利',en:'Cash out'})
+  if(g.terminal&&!g.terminal.done)pins.push({...g.terminal,id:'🔒',zh:'破解终端',en:'Hack'})
+  if(g.hvt?.hp)pins.push({x:g.hvt.x,y:g.hvt.y,id:'👑',zh:'黄金运输官',en:'HVT'})
+  pins.push({...g.fieldShop,id:'🛒',zh:'战地补给',en:'Field shop'})
+  chart($('bigmap'),{...g.map,exits:pins},s.lang,g)
  }
  const radio=$('radio')
- radio.hidden=!live||!g.guide||g.overlay||!!g.killBanner
+ radio.hidden=!live||!g.guide||g.draft||g.overlay||!!g.killBanner
  if(!radio.hidden&&radioStep!==g.guide){
   radioStep=g.guide
   radio.firstElementChild.textContent='0'+g.guide+' / 04　'+[
@@ -136,7 +173,7 @@ function sync(){
  const drop=g.confirmDrop
  prompt.hidden=!live||g.overlay||(!g.near&&!drop)
  if(!prompt.hidden){
-  const text='F　'+(drop?t('确认丢弃主背包并撤离','Confirm pack loss & extract'):g.near===g.map.lever?t('拉闸 · B','Power B'):t(...(g.near.type==='boss'?g.map.bossName:names[g.near.type])))
+  const text='F　'+g.promptLabel(t)
   const [x,y]=view.prompt||view.screen||view.anchor(g.p)
   // Keep an accessible button exactly over the canvas badge for pointer input.
   prompt.classList.toggle('projected',!!view.prompt)
@@ -213,6 +250,9 @@ document.addEventListener('click',e=>{
  }
  if(k==='export')return download(g)
  if(phase==='raid'){
+  if(k.startsWith('augment:'))g.pickAugment(Number(k.slice(8)))
+  if(k==='supply')g.key('KeyB')
+  if(k.startsWith('supply:'))g.buyField(k.slice(7))
   if(k==='skip')g.guide=0
   if(k==='interact')g.key('KeyF')
   if(k==='rotate')panel?.rotate()
@@ -222,6 +262,10 @@ document.addEventListener('click',e=>{
   sync();return
  }
  if(phase==='lobby'){
+  if(k.startsWith('spin:')){
+   if(base.spin(k.slice(5),sound))persist()
+   return
+  }
   base.act(k);sound.mix();persist()
   sound.tone(750,.065,.07,1120)
  }
@@ -274,7 +318,7 @@ document.addEventListener('keyup',e=>g?.keys.delete(e.code))
 document.addEventListener('pointermove',e=>{
  if(!inField()||touch.move(e))return
  if(g.overlay)panel?.dragMove(e)
- else if(e.pointerType!=='touch'&&!e.target?.closest?.('#range-bar,#touch-hud')){g.touchAim=null;g.aimPoint=null;mouse.x=e.clientX;mouse.y=e.clientY;aim()}
+ else if(e.pointerType!=='touch'&&!e.target?.closest?.('#range-bar,#touch-hud,#draft-bar,#field-shop,#supply-toggle')){g.touchAim=null;g.aimPoint=null;mouse.x=e.clientX;mouse.y=e.clientY;aim()}
 })
 $('field3d').addEventListener('pointerdown',e=>{
  if(view.lost||!inField()||g.overlay||g.touchVisible&&e.pointerType==='touch')return

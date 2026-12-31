@@ -1,3 +1,4 @@
+import {augments} from '../core/augments.js'
 import {melees,rankInfo} from '../core/progression.js'
 import {images as im} from './assets.js'
 import {clear,radius,minimapPing,visionScale} from './vision.js'
@@ -127,7 +128,7 @@ export class Renderer{
     c.restore()
    }
   }
-  for(const z of exits){
+  if(!g.arena)for(const z of exits){
    if(!visible(z,200))continue
    const open=z.id!=='B'||g.ex.gate,col=open?mint:red
    ring(c,z.x,z.y,96,col+'29',0);ring(c,z.x,z.y,96,col,3)
@@ -135,7 +136,29 @@ export class Renderer{
    else sprite(c,'fenceYellow',z.x,z.y,182,26)
    label(c,z.id+'  '+tr(z.zh,z.en),z.x,z.y-122,18,col)
   }
-  if(!g.isRange){
+  for(const b of [g.terminal,g.fieldShop,...g.groundWeapons]){
+   if(!b||b.done||!visible(b))continue
+   const gun=b.type==='firearm',color=gun?'#ffcb53':b===g.terminal?'#70edff':mint
+   shade(c,b.x,b.y,68,color+'a8')
+   ring(c,b.x,b.y,32,color,2)
+   if(gun)sprite(c,'gun_'+b.id,b.x,b.y+Math.sin(t*4)*4,78,33)
+   else{
+    plate(c,b.x-18,b.y-18,36,36)
+    label(c,b===g.terminal?'🔒':'🛒',b.x,b.y,22)
+    if(b.started){
+     ring(c,b.x,b.y,41,color,6,-Math.PI/2,-Math.PI/2+Math.PI*b.progress/5)
+     label(c,(10-b.progress).toFixed(1)+' s',b.x,b.y-54,15,color)
+    }
+   }
+  }
+  if(g.cashOut){
+   const {x,y}=g.cashOut
+   shade(c,x,y,134,'#43ffbb88')
+   ring(c,x,y,96,mint,4)
+   ring(c,x,y,96*(1-t%1),mint,2)
+   label(c,tr('撤离锁利','Cash out')+' ×'+g.waveMult.toFixed(2),x,y-108,18,mint)
+  }
+  if(!g.isRange&&!g.arena){
    plate(c,lever.x-19,lever.y-24,38,48)
    label(c,'ϟ',lever.x,lever.y,35,g.ex.gate?mint:'#ffd464')
    label(c,tr(...names.lever)+'  B',lever.x,lever.y-40,15,'#ffde83')
@@ -165,8 +188,22 @@ export class Renderer{
    const color=z.hostile?'#ff2442':z.radius===115?'#ff752c':'#36ffac'
    ring(c,z.x,z.y,z.radius,color+'44',0);ring(c,z.x,z.y,z.radius,color,3)
   }
+  for(const b of g.projectiles){
+   if(b.type==='bladewave'){
+    const x=b.x-Math.cos(b.a)*28,y=b.y-Math.sin(b.a)*28
+    for(const [r,col,width] of [[44,'#48daff',9],[48,'#efffff',3]])ring(c,x,y,r,col,width,b.a-1.1,b.a+1.1)
+   }else{
+    for(const [i,q] of b.trail.entries())shade(c,q.x,q.y,12+i,i<5?'#ff782cbe':'#594a48aa')
+    ring(c,b.x,b.y,6,'#fff0ca',0)
+   }
+  }
   for(const f of g.fx){
    const fade=f.t/f.max
+   if(f.type==='lightning'){
+    const points=Array.from({length:10},(_,i)=>[f.x+f.dx*i/9,f.y+f.dy*i/9+(i&&i<9?Math.sin(i*5)*10:0)])
+    path(c,points,'#13ccff',7);path(c,points,'#f0ffff',2)
+   }
+   if(f.type==='burst'||f.type==='jackpot')ring(c,f.x,f.y,(f.radius??180)*(1-fade),f.type==='burst'?'#ff7738':'#ffd760',6)
    if(f.type==='orbitalWarn'||f.type==='mortarWarn'){
     ring(c,f.x,f.y,f.radius,'#ff3449',4)
     ring(c,f.x,f.y,f.radius*fade,'#ff9d63',2)
@@ -194,7 +231,8 @@ export class Renderer{
   for(const u of [...g.enemies,p]){
    const me=u===p,boss=u.type==='boss',scan=!me&&u.reveal>t
    if(!u.hp||!u.sniperLock&&!visible(u))continue
-   const x=u.x,y=u.y,col=me?lime:boss?'#ff9d50':red
+   const x=u.x,y=u.y,col=me?lime:u.hvt?'#ffcf44':boss?'#ff9d50':red
+   if(u.hvt){shade(c,x,y,76,'#ffb629ab');ring(c,x,y,40+3*Math.sin(t*6),col,4)}
    if(scan)lock(c,u,p,t)
    if(u.sniperLock>0){
     c.save();c.translate(x,y);c.rotate(u.sniperAngle)
@@ -232,7 +270,7 @@ export class Renderer{
      c.save();c.translate(x,y-43);c.scale(1/scale,1/scale);this.tier(u,0,0);c.restore()
     }else if(u.type!=='guard'||g.guide===2){
      plate(c,x-55,y-68,110,20)
-     label(c,tr(...(boss?g.map.bossName:names[u.type])),x,y-58,13,col)
+     label(c,u.hvt?tr('👑 黄金运输官','👑 GOLDEN HVT'):tr(...(boss?g.map.bossName:names[u.type])),x,y-58,13,col)
     }
    }
   }
@@ -307,7 +345,7 @@ export class Renderer{
    if(compact){c.save();c.scale(.66,.66)}
    plate(c,18,18,224,61)
    txt(g.map.code+'   /   '+tr(g.map.zh,g.map.en),32,36,14,lime)
-   txt(time(Math.ceil(duration-g.clock)),32,61,21,g.clock>=duration-60?red:'#fff')
+   txt(g.wave?time(Math.floor(g.clock)):time(Math.ceil(duration-g.clock)),32,61,21,g.clock>=duration-60?red:'#fff')
    txt('M   '+tr('地图','Map'),142,61,13)
    plate(c,18,84,224,26)
    const rank=rankInfo(s.xp+g.xpEarned),mult=g.streakCount>1?' ×'+g.streakMult:''
@@ -315,6 +353,12 @@ export class Renderer{
    const bounty='+'+cash(g.bountyEarned)+mult
    txt(bounty,235,97,bounty.length>14?10:11,'#ffda72','right')
    c.fillStyle='#ffda72';c.fillRect(25,107,208*rank.progress,2)
+   const strip=Object.entries(g.augments).map(([id,lv])=>augments[id].icon+lv).join(' ')
+   if(strip){
+    plate(c,18,150,224,25)
+    txt(strip,24,162,12,'#fff')
+   }
+   if(g.berserk)txt(tr('狂战','BERSERK')+' '+g.berserk.toFixed(1),176,130,12,'#ff9381')
    // 16 world pixels per map pixel. Objectives stay visible at both edges.
    if(compact){c.restore();c.save();c.translate(w*.34,0);c.scale(.66,.66)}
    c.save();c.translate(w-182,18)
@@ -324,9 +368,14 @@ export class Renderer{
    c.fillStyle='#e1f5ffab'
    for(const b of g.map.blocks)if(b.s==='wall')c.fillRect((b.x-b.w/2)/16,(b.y-b.h/2)/16,b.w/16,b.h/16)
    for(const b of g.map.boxes)if(!b.opened&&dist(p,b)<660)ring(c,b.x/16,b.y/16,1.8,'#f7ce70',0)
-   for(const u of g.enemies)if(minimapPing(g,u))ring(c,u.x/16,u.y/16,3,'#ff3621',0)
-   for(const z of exits)label(c,z.id,z.x/16,z.y/16,12,z.id==='B'&&!g.ex.gate?'#fcb254':mint)
-   label(c,'ϟ',lever.x/16,lever.y/16,14,'#ffb45b')
+   for(const u of g.enemies)if(u.hp&&(g.arena||minimapPing(g,u)))ring(c,u.x/16,u.y/16,3,'#ff3621',0)
+   if(g.terminal&&!g.terminal.done)label(c,'🔒',g.terminal.x/16,g.terminal.y/16,10,'#8fefff')
+   if(g.fieldShop)label(c,'B',g.fieldShop.x/16,g.fieldShop.y/16,11,mint)
+   if(g.hvt?.hp)label(c,'◆',g.hvt.x/16,g.hvt.y/16,15,'#ffcf44')
+   for(const b of g.groundWeapons)label(c,'⊕',b.x/16,b.y/16,11,'#ffcf44')
+   if(g.cashOut)ring(c,g.cashOut.x/16,g.cashOut.y/16,6,mint,2)
+   if(!g.arena)for(const z of exits)label(c,z.id,z.x/16,z.y/16,12,z.id==='B'&&!g.ex.gate?'#fcb254':mint)
+   if(!g.arena)label(c,'ϟ',lever.x/16,lever.y/16,14,'#ffb45b')
    for(const b of [g.airdrop,g.corpse])if(b&&(b.corpseGear||b===g.airdrop&&b.g.list.length)){
     const col=b===g.corpse?'#85faff':'#ffdc60',x=b.x/16,y=b.y/16
     ring(c,x,y,4,col,2)
@@ -341,7 +390,14 @@ export class Renderer{
    if(compact){c.restore();c.save();c.translate(w*.17,0);c.scale(.66,.66)}
    // Compass with live bearings to the nearest objectives.
    plate(c,w/2-164,18,328,42,'#0c181ac7')
-   const targets=[...exits,lever]
+   const targets=g.arena?[]:[...exits,lever]
+   if(g.arena){
+    const mult=' ×'+g.waveMult.toFixed(2)
+    const status=g.wave?'WAVE '+g.wave+' ·'+mult:'ROUND '+g.rushRound+' / 3'
+    txt(status,w/2-150,39,16,lime)
+    const objective=g.cashOut?tr('撤离锁利','Cash out')+mult:g.breather?g.breather.toFixed(1)+'s':tr('剩余 ','Hostiles ')+g.enemies.filter(u=>u.hp).length
+    txt(objective,w/2+150,39,13,mint,'right')
+   }
    for(const [i,z] of targets.entries()){
     const x=w/2-122+i*81,y=39,a=angle(p,z)
     c.save();c.translate(x-27,y);c.rotate(a)
@@ -353,7 +409,7 @@ export class Renderer{
    if(compact)c.restore()
   }
   const bannerState=!g.isRange&&g.killBanner
-  if(bannerState){
+  if(bannerState&&!g.draft){
    const {color,t,zh,en,subZh,subEn}=bannerState
    c.save();c.globalAlpha=Math.min(1,t*3)
    plate(c,w/2-151,92,302,54,'#131b24ed')
@@ -471,7 +527,7 @@ export class Renderer{
    banner(status+'  '+Math.ceil(151-g.clock)+'s',null,g.sheltered||g.stimTime?'#075639ef':'#51224bea')
   }
   const z=g.zone
-  if(g.ex.id)banner(tr('撤离中','EXTRACTING')+'  '+z.id+'   '+((z.hold-g.ex.progress)/(s.op===4?1.2:1)).toFixed(1)+' s',g.ex.progress/z.hold)
+  if(g.ex.id)banner(tr('撤离中','EXTRACTING')+'  '+z.id+'   '+((z.hold-g.ex.progress)/(!g.arena&&s.op===4?1.2:1)).toFixed(1)+' s',g.ex.progress/z.hold)
   if(g.noticeTime)banner(tr(...g.message))
   else if(!g.ex.id&&z?.id==='B')banner(tr('请先在地图闪电标记处拉闸','Power B at the ϟ marker'))
   if(g.overlay)return

@@ -2,7 +2,7 @@ import * as T from '../../vendor/three.module.min.js'
 import {RoomEnvironment} from '../../vendor/RoomEnvironment.js'
 import {trails,crossings,roofSymbols} from './terrain.js'
 import {Renderer,plate,rangeMarkings} from './renderer.js'
-import {battlefield,droppedBag,soldier} from './models3d.js'
+import {battlefield,droppedBag,soldier,firearm} from './models3d.js'
 import {finish,sharedFinish} from './textures3d.js'
 import {CombatFX} from './vfx3d.js'
 import {M,barrelY,aimPlane,makeCamera,to3} from './space3d.js'
@@ -286,9 +286,16 @@ export class TacticalView extends Renderer{
   sun.shadow.bias=-.0004;sun.shadow.normalBias=.03
   scene.add(sun,sun.target,new T.HemisphereLight(theme.hemiSky,theme.hemiGround,theme.hemiIntensity))
   g.spatialEffects=true
-  this.initialUnits=g.enemies.length
+  this.loadout=g.fieldGun??g.save.gun
+  this.pickups=new Map()
+  this.roundUnits=this.roundBatch=null
+  this.initialUnits=g.arena?0:g.enemies.length
   this.escorts=[]
-  this.models=g.isRange?rangeModels(scene,g):battlefield(scene,g);this.fx=new CombatFX(scene,g.map.exits)
+  // Arena squads have their own replaceable instance buffers.
+  const field=g.arena?Object.assign(Object.create(g),{enemies:[]}):g.mode==='knife'?
+   Object.assign(Object.create(g),{save:{...g.save,gun:g.fieldGun,sidearm:'m9'}}):g
+  this.models=g.isRange?rangeModels(scene,g):battlefield(scene,field)
+  this.fx=new CombatFX(scene,g.map.exits)
   // Thin just the canopy pixels between the lens and the operator. Keep tree
   // shadows, distant foliage and the actual trunk collision footprint intact.
   const hero=this.heroView=new T.Vector3()
@@ -356,12 +363,45 @@ export class TacticalView extends Renderer{
   this.sun.position.set(...(g.map.theme.direction??[-24,28,17])).add(this.focus)
   this.screen=this.anchor(p);this.aim(g,m)
  }
+ drawRound(g,dt){
+  if(this.roundUnits!==g.enemies||this.roundActors.length!==g.enemies.length){
+   this.roundBatch?.remove()
+   const parts=new T.Group()
+   this.roundUnits=g.enemies
+   this.roundActors=g.enemies.map(u=>soldier(parts,u,g))
+   this.roundBatch=rangeBatch(this.scene,parts,'arena-squad')
+  }
+  for(const animate of this.roundActors)animate(dt)
+  this.roundBatch.update()
+ }
+ drawPickups(g){
+  for(const [drop,model] of this.pickups)if(!g.groundWeapons.includes(drop)){
+   model.batch.remove()
+   this.pickups.delete(drop)
+  }
+  for(const drop of g.groundWeapons){
+   if(!this.pickups.has(drop)){
+    const parts=new T.Group(),{gun}=firearm(parts,drop,drop.id)
+    gun.position.x=-.64
+    gun.rotation.x=.95
+    this.pickups.set(drop,{parts,batch:rangeBatch(this.scene,parts,'field-'+drop.id)})
+   }
+   const {parts,batch}=this.pickups.get(drop)
+   parts.position.copy(to3(drop,.92+.1*Math.sin(g.clock*4)))
+   parts.rotation.y=g.clock*.8
+   batch.update()
+  }
+ }
  draw(g,mouse,deathTime=0){
+  // The battlefield batches the operator's weapon set at creation.
+  if(g.mode==='knife'&&this.loadout!==g.fieldGun)this.begin(g)
+  if(g.mode==='knife')this.drawPickups(g)
   const dt=Math.max(0,g.clock+deathTime-this.clock)
   this.clock=g.clock+deathTime
   this.heroView.copy(to3(g.p,1)).applyMatrix4(this.eye.matrixWorldInverse).negate()
   const emitter=this.models(dt,g.aimPoint,deathTime)
-  while(this.initialUnits+this.escorts.length<g.enemies.length)
+  if(g.arena)this.drawRound(g,dt)
+  else while(this.initialUnits+this.escorts.length<g.enemies.length)
    this.escorts.push(escortModel(this.scene,g.enemies[this.initialUnits+this.escorts.length],g))
   for(const update of this.escorts)update(dt)
   while(this.nextBox<g.map.boxes.length)this.bags.push(droppedBag(this.scene,g.map.boxes[this.nextBox++]))
@@ -394,11 +434,18 @@ export class TacticalView extends Renderer{
    path(c,[[x,y-17],[x+17,y],[x,y+17],[x-17,y],[x,y-17]],col,1.8)
    tag(x+42,y,Math.round(dist(u,p)/M)+'m',col,11)
   }
-  if(!g.isRange)for(const z of exits){
+  if(!g.isRange&&!g.arena)for(const z of exits){
    const [x,y]=this.project(z,2.89)
    tag(x,y,z.id+'   '+tr(z.zh,z.en),z.id==='B'&&!g.ex.gate?red:mint,15)
   }
-  if(!g.isRange)tag(...this.project(lever,2.43),'ϟ  '+tr(...names.lever)+'  B',g.ex.gate?mint:'#ffd467')
+  for(const station of [g.terminal,g.fieldShop,g.cashOut,...g.groundWeapons]){
+   if(!station||station.done||station===g.near)continue
+   const hack=station===g.terminal
+   const title=hack?(station.started?(10-station.progress).toFixed(1)+'s':tr('🔒 破解','🔒 Hack')):
+    station===g.fieldShop?tr('🛒 补给','🛒 Supply'):station===g.cashOut?tr('撤离锁利','Cash out')+' ×'+g.waveMult.toFixed(2):station.id.toUpperCase()+' Mk.II'
+   tag(...this.project(station,2.08),title,hack?'#72faff':'#ffda69')
+  }
+  if(!g.isRange&&!g.arena)tag(...this.project(lever,2.43),'ϟ  '+tr(...names.lever)+'  B',g.ex.gate?mint:'#ffd467')
   for(const b of g.map.boxes)if(['safe','weapon','airdrop'].includes(b.type)&&!b.opened&&b.reveal>t)lock(b,...this.project(b,1.22),'#ffcc57')
   for(const b of [g.corpse,g.airdrop])if(b&&(b.corpseGear||b.g.list.length)&&g.near!==b)
    tag(...this.project(b,2.15),tr(...names[b.type]),b===g.corpse?'#70efff':'#ffda69')
@@ -412,6 +459,7 @@ export class TacticalView extends Renderer{
    c.fillStyle=red;c.fillRect(x-width/2,y-4,width*u.hp/u.max,4)
    c.fillStyle=u.phase2?'#ffcc51':'#72dafa';c.fillRect(x-width/2,y-8,width*Math.min(1,u.armor/(u.maxArmor||(boss?120:65))),2)
    if(u.isDummy)this.tier(u,x,y)
+   else if(u.hvt)tag(x,y-23,tr('👑 黄金运输官','👑 GOLDEN HVT'),'#ffda69')
    else if(u.type!=='guard'||g.guide===2)tag(x,y-23,boss?tr(...bossName):tr(...names[u.type]),boss?'#ffb458':red)
   }
   const timers=g.isRange?[]:null
@@ -447,8 +495,7 @@ export class TacticalView extends Renderer{
   const near=g.confirmDrop?g.zone:g.near
   this.prompt=null
   if(near&&!g.overlay){
-   const drop=near.id==='C'
-   const str=drop?tr('确认丢弃主背包并撤离','Confirm pack loss & extract'):near===lever?tr('拉闸 · B','Power B'):tr(...(near.type==='boss'?bossName:names[near.type]))
+   const str=g.promptLabel(tr)
    const [a,b]=this.project(near,near===lever||near.type==='safe'?2.62:1.79)
    c.font='700 14px Arial'
    const width=c.measureText(str).width+61

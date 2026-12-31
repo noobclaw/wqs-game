@@ -1,4 +1,7 @@
-import {rankInfo,talentBonuses,talentDefs,talentCost,upgradeTalent,combatPower,melees,meleeOrder,equipMelee,bestPrimary} from '../core/progression.js'
+import {modeOrder,modes} from '../core/modes.js'
+import {crateTiers,openCrate} from '../core/crates.js'
+import {rankInfo,talentBonuses,talentDefs,talentCost,upgradeTalent,combatPower,melees,meleeOrder,
+ equipMelee,bestPrimary,forgeMastery,masteryLevel,masteryCost} from '../core/progression.js'
 import {operators,opById} from '../core/operators.js'
 import {cash,names,time,translate} from '../core/i18n.js'
 import {stations,recipes,neededItems,canBuild,build,canCraft,craft,sellSafe,dismantleSurplus,buffs,partsValue} from '../core/hideout.js'
@@ -116,6 +119,80 @@ function blades(s,tr){
 }
 const canRecruit=s=>(!s.ap||!s.med)&&(s.credits<2500||s.gun==='m9')
 const rangeButton=tr=>button('range','🎯 '+tr('实战靶场','Firing range'),'range-entry')
+function stars(lv,empty=true){
+ return `<span class="stars rank-${lv}">${'★'.repeat(lv)}${empty?'☆'.repeat(5-lv):''}</span>`
+}
+function gunSpecs(s,id,tr,lobby=false){
+ const html=specs(id,tr,s.mods),lv=masteryLevel(s,id)
+ if(lobby ? !lv : !s.ownedGuns.includes(id))return html
+ return html.replace(guns[id].name,`<span>${guns[id].name}</span>${stars(lv,!lobby)}`)
+}
+function forgePanel(s,tr){
+ const slots=[...new Set([s.gun,s.sidearm])].filter(id=>s.ownedGuns.includes(id))
+ if(!slots.length)return ''
+ const cards=slots.map(id=>{
+  const lv=masteryLevel(s,id),price=masteryCost(id,lv)
+  const mark=lv?'Mk.'+['','I','II','III','IV','V'][lv]:'STD'
+  const action=lv===5?tr('已满级','Max mastery'):tr('★ 升星锻造','Forge ★')+' · '+cash(price)
+  return button('forge:'+id,`<span>${guns[id].name}</span>${stars(lv)}<small>${mark}</small><b>${action}</b>`,'',lv===5||price>s.credits)
+ })
+ return `<section class="forge"><div>${tr('每星 +10% 伤害 · -4% 换弹','Per ★ +10% DMG · -4% reload')}<span class="power">${power(s,tr)}</span></div>${cards.join('')}</section>`
+}
+const crateArt={
+ unownedGun:['gun_ak12','永久枪械','Firearm',3],
+ talent:['item_blueprint','天赋 +1','Talent +1',3],
+ parts:['item_bolt','精密零件','Precision parts',2],
+ goldItem:['item_bar','黄金藏品','Gold relic',4],
+ purpleBundle:['item_card','紫装补给','Vault bundle',3],
+ crimsonRelic:['item_heart','赤红遗物','Crimson relic',5],
+ epicWeapon:['melee_katana','传说武器','Epic weapon',5],
+ talentSurge:['item_chip','天赋 +2','Talents +2',4],
+ goldCache:['prop_safe','黄金宝库','Gold cache',4]
+}
+function crateSummary(p,tr){
+ const rewards=[]
+ if(p.weapon){
+  const name=guns[p.weapon]?.name??tr(...melees[p.weapon].name)
+  rewards.push(tr('获得 '+name+'（永久解锁）',name+' permanently unlocked'))
+ }
+ if(p.mastery)rewards.push(guns[p.mastery].name+tr(' 免费升星 +1',' +1 mastery star'))
+ for(const id of new Set(p.talents)){
+  const n=p.talents.filter(k=>k===id).length
+  rewards.push(tr(...talentDefs[id].name)+tr(' 免费 +'+n+' 级',' +'+n+' free'))
+ }
+ if(p.keycard!==undefined)rewards.push(p.keycard?tr('金库红卡 +1','Vault keycard +1'):tr('红卡已满','Keycards full'))
+ for(const id of p.items??[])rewards.push(tr(items[id].zh,items[id].en))
+ if(p.parts!==undefined)rewards.push(p.parts?tr('精密零件','Precision parts')+' +'+p.parts:tr('零件已满','Parts full'))
+ if(p.credits)rewards.push('+'+cash(p.credits))
+ return rewards.join(' · ')+tr('！','!')
+}
+function crateModal(s,tr,roll,spinning){
+ const won=roll&&!spinning
+ const reel=roll?.reel??[...crateTiers.standard.prizes,...crateTiers.blackgold.prizes]
+ const center=won?roll.winIndex:3
+ const tiles=reel.map((p,i)=>{
+  const [art,zh,en,rarity]=crateArt[p.id]
+  let picture=art,label=tr(zh,en)
+  if(p.weapon)picture=(guns[p.weapon]?'gun_':'melee_')+p.weapon
+  else if(p.items?.length===1)picture='item_'+p.items[0]
+  else if(p.mastery){picture='gun_'+p.mastery;label=tr('免费升星','Mastery +1')}
+  else if(p.credits){picture='item_bolt';label=tr('补偿奖励','Rebate')}
+  return `<div class="prize${won&&i===center?' winner':''}" style="--rarity:${colors[rarity]}"><img alt="" src="${assetURL(picture)}">${label}</div>`
+ }).join('')
+ const actions=Object.entries(crateTiers).map(([id,tier])=>
+  button('spin:'+id,tr('抽取','Open ')+tr(...tier.name)+' · '+cash(tier.price),id,spinning||s.credits<tier.price)).join('')
+ const message=spinning?tr('正在开箱…','Opening…'):won?crateSummary(roll.prize,tr):
+  tr('黑金连续 4 次未中头奖，第 5 次必得赤红遗物或传说武器','After 4 misses, the next Black-Gold guarantees a crimson relic or epic weapon')
+ return `<article class="modal crate${s.reduce?' reduced':''}${won&&roll.jackpot?' jackpot':''}" role="dialog" aria-modal="true" aria-labelledby="crate-title">
+  <div class="cap" id="crate-title">${tr('军火盲盒','Supply crates')}<small>BLACK MARKET</small>${button('close','×')}</div>
+  <div class="crate-balance"><b>${cash(s.credits)}</b><span>${tr('黑金保底进度','Black-Gold pity')}: ${s.cratePity} / 5</span></div>
+  <div class="reel" aria-hidden="true"><div id="crate-track" style="--offset:${-center-.5}">${tiles}</div></div>
+  <div class="crate-result" role="status">${won&&roll.jackpot?'JACKPOT · ':''}${message}</div>
+  <div class="crate-actions">${actions}</div>
+  <small>${tr('仅使用离线游戏币','Offline credits only')}</small>
+ </article>`
+}
+
 export class Base{
  constructor(save,map=world(save.map)){this.s=save;this.tab='deploy';this.marketTab='guns';this.gunClass='all';this.map=map;this.actTab=map.act-1}
  header(tr){
@@ -129,6 +206,12 @@ export class Base{
  }
  deploy(tr){
   const s=this.s
+  const mode=modes[s.mode]
+  const selector=modeOrder.map(id=>{
+   const {icon,zh,en,hint}=modes[id]
+   const best=id==='blitz'?'W'+s.bestWave:id==='bossrush'?(s.bestBossRush?s.bestBossRush+'s':'—'):''
+   return `<button class="${s.mode===id?'on':''}" data-act="mode:${id}" title="${tr(...hint)}">${icon}${tr(zh,en)}${best?'<small>'+best+'</small>':''}</button>`
+  }).join('')
   const blade=melees[s.melee]
   const m=this.map,op=operators[s.op],best=s.gun==='m9'&&bestPrimary(s)
   const ability=(key,skill)=>`<div title="${tr(...skill.summary)}"><kbd>${key}</kbd><b>${tr(...skill.name)}</b>${skill.cd?`<time>${+skillCooldown(s,skill.cd).toFixed(2)}s</time>`:`<span>${tr(...skill.summary)}</span>`}</div>`
@@ -154,8 +237,9 @@ export class Base{
   return `<div class="lobby">
    <div class="brief">
     <div class="mission"><div class="eyebrow"><i></i> ${m.eyebrow}</div><h1>${tr(m.zh,m.en)}</h1>
-    <div class="facts"><span>${time(m.duration)}</span><strong>${tr(...m.risk)}</strong> // ${tr('战利品','LOOT')} ${multiplier(m.lootMult)} // ${tr('头目','BOSS')} ${tr(...m.bossName)}
-     <b>${tr('进度','Progress')} ${s.cleared.length} / 15</b></div></div>
+    <div class="facts"><span>${s.mode==='blitz'?'∞':time(m.duration)}</span><strong>${tr(...m.risk)}</strong> // ${tr('战利品','LOOT')} ${multiplier(m.lootMult)} // ${tr('头目','BOSS')} ${tr(...m.bossName)}
+     <b>${tr('进度','Progress')} ${s.cleared.length} / 15</b></div>
+    <div class="mode-bar">${selector}</div></div>
     <div class="survey"><canvas id="chart"></canvas></div>
     <div class="sector-dock"><div class="acts">${tabs}</div><div class="sectors">${sectors}</div></div>
     <div class="legend"><span>▲　${tr('空降区','Insertion')}</span><span>◇　${tr('撤离点','Extraction')}</span><span>◆　${tr('高危区','High risk')}</span><small> ├────┤ 50 M</small></div>
@@ -165,7 +249,7 @@ export class Base{
     <div class="choices">${operators.map(o=>button(o.index<2?'op'+o.index:'op:'+o.id,icon(o.id)+`<div>${o.code} · ${tr(o.zh,o.en)}</div>`,o===op?'selected':'')).join('')}</div>
     <div class="ability-kit">${ability(tr('被动','Passive'),op.passive)}${ability('Q',op.q)}${ability('V',op.v)}</div>
     <div class="cap"><span class="power">${power(s,tr)}</span> <small>${s.ap} / ${maxArmor(s)} AP</small></div>
-    <div class="weapons">${[s.gun,s.sidearm].map((id,n)=>`<div><small>0${n+1}　${n?tr('副武器','Secondary'):tr('主武器','Primary')}</small>${weapon(id)}${specs(id,tr,s.mods)}</div>`).join('')}</div>
+    <div class="weapons">${[s.gun,s.sidearm].map((id,n)=>`<div><small>0${n+1}　${n?tr('副武器','Secondary'):tr('主武器','Primary')}</small>${weapon(id)}${gunSpecs(s,id,tr,true)}</div>`).join('')}</div>
     <button class="blade-slot" data-act="cycleMelee" style="--blade:${blade.color}">
      <img class="blade-icon" src="${assetURL('melee_'+s.melee)}" alt="" draggable="false">
      <span><small>X ${tr('近战武装','Melee')}</small><b>${tr(...blade.name)}</b></span>
@@ -179,7 +263,7 @@ export class Base{
      return `<div${warn?' style="border-color:#f6aa38;background:#49361e"':''}>${icon(i)}<small${accent}>${k}</small><b${accent}>${v}</b></div>`
     }).join('')}</div>
     <div class="last">${best?button('reissue-best',tr('一键免费重装 ','Free re-issue ')+guns[best].name):''}${canRecruit(s)?button('kit',tr('免费领取新兵补给','Free recruit kit')):best?'':s.last?tr('上次行动','Last raid')+'　'+(s.last.success?tr('撤离','Extracted'):'KIA')+'　× '+s.last.kills+'　'+cash(s.last.value):'<i></i>'+tr('战术链路已连接','Tactical link online')+'<small>SYS. ONLINE</small>'}${rangeButton(tr)}</div>
-    ${button('start',`<span>${tr('开始部署','DEPLOY')} <em>${tr('DEPLOY ','')}// ${m.code}</em></span><strong>❯❯</strong>`,'primary start')}
+    ${button('start',`<span>${s.mode==='extract'?tr('开始部署','DEPLOY'):tr(mode.zh,mode.en)} <em>${tr('DEPLOY ','')}// ${m.code}</em></span><strong>❯❯</strong>`,'primary start')}
    </aside>
   </div>`
  }
@@ -193,7 +277,7 @@ export class Base{
   const firearm=([id,w])=>{
     const slot=w.slot==='secondary'?'sidearm':'gun'
     return {tab:'guns',slot:w.slot,cls:w.cls,art:`<em>${classes[w.cls]}</em>`+weapon(id),
-     title:specs(id,tr,s.mods)+(w.silent?'<span>'+tr('消音 · 警戒 −60%','Suppressed · Alert −60%')+'</span>':
+     title:gunSpecs(s,id,tr)+(w.silent?'<span>'+tr('消音 · 警戒 −60%','Suppressed · Alert −60%')+'</span>':
       w.pierceThrough?'<span>'+tr('贯穿 · 最多 3 人','Pierces up to 3 targets')+'</span>':''),
      price:s.ownedGuns.includes(id)?0:w.price,done:s[slot]===id,equip:()=>{
       if(!s.ownedGuns.includes(id))s.ownedGuns.push(id)
@@ -252,7 +336,7 @@ export class Base{
    if(!list.length)return ''
    return `<h3>${label}　${list.length}</h3><section class="shop firearms">${list.map(card).join('')}</section>`
   }
-  const body=tab==='guns'?group('secondary',tr('副武器','Sidearms'))+group('primary',tr('主武器','Primary')):
+  const body=tab==='guns'?forgePanel(s,tr)+group('secondary',tr('副武器','Sidearms'))+group('primary',tr('主武器','Primary')):
    `${tab==='rigs'?blades(s,tr):''}<section class="shop ${tab}">${offers.map(card).join('')}</section>`
   return `<div class="columns">
    <article><div class="cap">${tr('物资仓库','Stash')}　${s.stash.length}<small>01 / STASH</small></div>
@@ -260,7 +344,7 @@ export class Base{
    <div class="stash-actions">${button('sell-safe',tr('安全出售（保留急需）','Sell unneeded'),'',!s.stash.some(id=>!need.has(id)))}
    ${button('dismantle',tr('拆解冗余 → 零件','Scrap surplus'),'',!s.stash.some(id=>!need.has(id)&&items[id].tier<=3&&partsValue(id)+s.parts<=99999))}</div>
    ${button('sell',tr('一键全部出售','Sell all loot')+'　'+cash(saleValue(s,s.stash)),'primary',!s.stash.length)}</article>
-   <article class="market"><div class="cap">${tr('黑市','Black market')}${rangeButton(tr)}<small>02 / MARKET</small></div>
+   <article class="market"><div class="cap">${tr('黑市','Black market')}${rangeButton(tr)}${button('crate-modal','🎁 '+tr('军火盲盒','Supply crates'),'crate-entry')}<small>02 / MARKET</small></div>
    <p>${tr('阵亡损失护具与补给 · 已购枪械可免费调取，近战、芯片和改装永久保留','KIA loses armor, rigs and supplies. Re-issue guns free. Keep melee, chips and mods.')}</p>
    <div class="mtabs">${tabsHTML}</div>${filterBar}<div class="stock">${body}</div></article>
    </div>`
@@ -339,11 +423,50 @@ export class Base{
   if(this.modal)this.show(this.modal)
  }
  resize(){if($('chart'))chart($('chart'),this.map,this.s.lang)}
+ spin(tier,sound){
+  if(this.modal!=='crate-modal'||this.spinning)return false
+  const roll=openCrate(this.s,tier)
+  if(!roll.ok)return false
+  this.crateRoll=roll
+  this.spinning=!this.s.reduce
+  this.render()
+  const celebrate=()=>roll.jackpot?sound.gold():sound.powerUp()
+  if(!this.spinning){celebrate();return true}
+  const track=$('crate-track'),start=performance.now()
+  let last=3
+  const frame=now=>{
+   if(this.crateRoll!==roll)return
+   const t=Math.min(1,Math.max(0,(now-start)/1400))
+   const position=roll.winIndex-(roll.winIndex-3)*(1-t)**2
+   track.style.setProperty('--offset',-position-.5)
+   if(Math.round(position)>last){
+    last=Math.round(position)
+    sound.tick(last/roll.winIndex)
+   }
+   if(t<1)return requestAnimationFrame(frame)
+   this.spinning=false
+   this.show('crate-modal')
+   celebrate()
+  }
+  requestAnimationFrame(frame)
+  return true
+ }
  show(key){
+  if(this.modal==='crate-modal'&&key!=='crate-modal'){
+   this.crateRoll=null
+   this.spinning=false
+   $('base').inert=false
+  }
   this.modal=key
   const tr=translate(this.s.lang),s=this.s
   $('overlay').hidden=!key
   if(!key){$('overlay').replaceChildren();return}
+  if(key==='crate-modal'){
+   $('base').inert=true
+   $('overlay').innerHTML=crateModal(s,tr,this.crateRoll,this.spinning)
+   $('overlay').querySelector?.('[data-act="close"]')?.focus()
+   return
+  }
   const manual=key==='manual'
   const rows=[
    ['WASD · Shift · Space',tr('移动 · 冲刺 · 翻滚闪避','Move · Sprint · Dodge')],
@@ -378,8 +501,13 @@ export class Base{
   const s=this.s,tr=translate(s.lang)
   let payout=0
   if(['deploy','store','hideout','ops'].includes(key))this.tab=key
-  else if(['settings','manual','close'].includes(key))return this.show(key==='close'?null:key)
+  else if(['settings','manual','crate-modal','close'].includes(key))return this.show(key==='close'?null:key)
+  else if(key.startsWith('forge:')&&this.marketTab==='guns'){
+   const id=key.slice(6)
+   if(![s.gun,s.sidearm].includes(id)||!forgeMastery(s,id))return
+  }
   else if(/^act:[0-4]$/.test(key))this.actTab=Number(key.at(-1))
+  else if(key.startsWith('mode:')&&modeOrder.includes(key.slice(5)))s.mode=key.slice(5)
   else if(key.startsWith('map:')&&mapList.includes(key.slice(4))){
    const id=key.slice(4)
    if(!accessible(s,id)){
@@ -456,9 +584,9 @@ export function report(g,powerGain=0){
  <div class="results"><h1 class="${r.success?'ok':'bad'}">${r.success?tr('撤离成功　/　EXTRACTION SUCCESS','EXTRACTION SUCCESS'):tr('行动阵亡　/　KIA','KIA')}</h1>
  <span>${r.success?tr('撤离点','Extract')+' '+r.exit:tr('安全箱物资已保全','Safe box secured')}　　${tr('击杀','Kills')}　${r.kills}　　${time(r.seconds)}</span></div>
  ${next?`<div class="unlock">${tr('新战区已解锁','Sector unlocked')} · S-${next.code} ${tr(next.zh,next.en)}${button('next',tr('下一战区','Next sector')+' ›')}</div>`:''}
- ${!r.success&&g.save.corpse?`<div class="recovery">☠ ${tr('遗体包已留在 S-'+g.map.code+'，下局重返该战区可夺回（仅 1 次机会）','Remains in S-'+g.map.code+' · Return to recover gear (one chance)')}</div>`:''}
+ ${!r.success&&g.mode!=='knife'&&g.save.corpse?`<div class="recovery">☠ ${tr('遗体包已留在 S-'+g.map.code+'，下局重返该战区可夺回（仅 1 次机会）','Remains in S-'+g.map.code+' · Return to recover gear (one chance)')}</div>`:''}
  <div class="earnings"><span>${tr('战利品估值','Loot value')} ${cash(total(r.secured))}</span>
- <span>${tr('击杀赏金','Kill bounty')} +${cash(r.bounty)}</span><span>${tr('矿机产币','Rig mined')} +${cash(r.income)}</span>
+ <span>${g.mode==='knife'&&r.success?tr('跑刀暴富红利 +60%','Knife bonus +60%'):g.mode==='blitz'&&r.success?tr('撤离锁利','Cash out')+' ×'+g.waveMult.toFixed(2):tr('击杀赏金','Kill bounty')} +${cash(r.bounty)}</span><span>${tr('矿机产币','Rig mined')} +${cash(r.income)}</span>
  <strong>XP +${r.xpGain}　${rank.needed?rank.into+' / '+rank.needed:'MAX'}</strong></div>
  <div class="rank-track"><div style="width:${rank.progress*100}%"></div></div>
  ${r.levelAfter>r.levelBefore?`<strong class="promotion">★ ${tr('指挥官升级','Commander promoted')} Lv.${r.levelBefore} → Lv.${r.levelAfter}!</strong>`:''}

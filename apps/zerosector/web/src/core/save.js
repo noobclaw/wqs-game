@@ -1,3 +1,4 @@
+import {modeOrder} from './modes.js'
 import {operators} from "./operators.js"
 import {maps,mapList} from './maps.js'
 import {items,total,stockLimits} from './items.js'
@@ -8,7 +9,8 @@ import {buffs} from './hideout.js'
 import {helmets,rigs,stockCap,maxArmor,validChip} from './equipment.js'
 import {talentDefs,melees} from './progression.js'
 export {stockLimits}
-export const fresh=()=>({version:1,xp:0,talents:Object.fromEntries(Object.keys(talentDefs).map(id=>[id,0])),
+export const fresh=()=>({version:1,mode:'extract',bestWave:0,bestBossRush:0,xp:0,talents:Object.fromEntries(Object.keys(talentDefs).map(id=>[id,0])),
+ mastery:{},cratePity:0,
  ownedGuns:['m4','m9'],melee:'knife',ownedMelees:['knife'],helmet:0,rig:0,chip:'none',chips:[],hideout:{bench:0,medbay:0,gym:0,rig:0},parts:0,quest:0,corpse:null,map:'dam',cleared:[],unlocked:1,freeSelect:false,lang:'zh-Hans',credits:18000,raids:0,stash:[],op:0,gun:'m4',sidearm:'m9',mods:{muzzle:0,mag:0,optic:0,ammo:0},frag:1,stim:1,plate:1,keycard:0,level:2,ap:90,pack:0,safe:0,med:2,smoke:2,
  touchControls:'auto',tutorial:true,music:.45,sfx:.65,muted:false,reduce:false,days:[],daily:{},last:null})
 const int=(n,max=1e10)=>Number.isSafeInteger(n)&&n>=0&&n<=max
@@ -55,7 +57,14 @@ export function restore(raw){
  let t
  try{t=JSON.parse(raw)}catch{return s}
  if(t?.version!==1)return s
+ if(modeOrder.includes(t.mode))s.mode=t.mode
+ if(int(t.bestWave))s.bestWave=t.bestWave
+ if(Number.isFinite(t.bestBossRush)&&t.bestBossRush>0&&t.bestBossRush<=1e10)s.bestBossRush=t.bestBossRush
  if(int(t.xp))s.xp=t.xp
+ if(int(t.cratePity,4))s.cratePity=t.cratePity
+ if(t.mastery&&typeof t.mastery==='object'&&!Array.isArray(t.mastery))
+  for(const [id,lv] of Object.entries(t.mastery))
+   if(Object.hasOwn(guns,id)&&int(lv,5)&&lv>0)s.mastery[id]=lv
  for(const id of Object.keys(s.talents))if(int(t.talents?.[id],15))s.talents[id]=t.talents[id]
  for(const [key,defs] of [['ownedGuns',guns],['ownedMelees',melees]]){
   if(Array.isArray(t[key]))s[key]=[...new Set([...s[key],...t[key].filter(id=>typeof id==='string'&&Object.hasOwn(defs,id))])]

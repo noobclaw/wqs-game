@@ -55,7 +55,7 @@ const geo={
  ...Object.fromEntries(Object.values(melees).flatMap(({arc})=>[
   ['crescent'+arc,crescent(arc,.255)],['slashCore'+arc,crescent(arc,.065)]
  ])),
- orb:new T.OctahedronGeometry(1),
+ panel:new T.BoxGeometry(),beacon:new T.OctahedronGeometry(1),orb:new T.OctahedronGeometry(1),
  ball:new T.SphereGeometry(1,12,8),dome:new T.SphereGeometry(1,36,16,0,tau,0,pi/2),
  cube:new T.BoxGeometry(),quad:new T.PlaneGeometry(),ring:new T.TorusGeometry(1,.021,5,48),
  hex:new T.TorusGeometry(1,.01,4,6),line:new T.CylinderGeometry(1,1,1,7),bolt:new T.CylinderGeometry(1,.036,1,8),
@@ -217,6 +217,26 @@ export class CombatFX{
   const first=!this.seen.has(f)
   if(first)this.seen.add(f)
   switch(f.type){
+   case 'lightning':{
+    let prev=p
+    for(let i=1;i<=9;i++){
+     const next=p.clone().add(new T.Vector3(f.dx*i/(9*M),0,f.dy*i/(9*M)))
+     if(i<9){next.y+=Math.sin(i*12.9)*.32;next.z+=Math.sin(i*5)*.19}
+     this.beam(prev,next,cyan,.095,fade*.45)
+     this.beam(prev,next,ice,.035,fade)
+     prev=next
+    }
+    this.glow(prev,cyan,2.4,fade)
+    break
+   }
+   case 'jackpot':
+   case 'burst':{
+    const gold=f.type==='jackpot',color=gold?0xffdf55:0xff6018
+    this.ring(to3(f,.28),color,(f.radius??180)*k/M,fade)
+    this.glow(p,color,5*fade,fade)
+    if(first)this.spray(p,gold?32:12,color,'spark',a,tau,7)
+    break
+   }
    case 'slash':{
     const r=f.range/M*(1-.17*fade**3),arc=f.arc*pi/180,sweep=a+arc*.15*(1-2*fade**3)
     const shape='crescent'+f.arc
@@ -255,14 +275,14 @@ export class CombatFX{
     break
    case 'flash':{
     const w=profile(f.id),size=f.id==='barrett'?2.8:guns[f.id].silent?.46:w.pellets>1?1.94:f.id==='awm'?2.12:f.id==='deagle'?1.72:f.heavy?1.415:.956
-    if(age<.055)this.light(p,w.light)
+    if(age<.055)this.light(p,w.light,10,f.masteryColor??undefined)
     const angle=f.spin
     for(let i=0;i<3;i++){
-     const m=this.mesh('quad','flare',p,f.id==='deagle'?0xf4fbff:0xffe0b6,fade,size,size*(w.pellets>1?1.19:.76),1)
+     const m=this.mesh('quad','flare',p,f.masteryColor??(f.id==='deagle'?0xf4fbff:0xffe0b6),fade,size,size*(w.pellets>1?1.19:.76),1)
      m.position.addScaledVector(dir,.316*size)
      m.rotation.y=-a;m.rotateX(angle+i*pi/3)
     }
-    this.glow(p,0xffab4c,size*2.39,fade)
+    this.glow(p,f.masteryColor??0xffab4c,size*2.39,fade)
     this.mesh('ball','energy',p,0xfffbd3,fade,size*.179)
     if(w.pellets>1||f.id==='deagle')this.beam(p,p.clone().addScaledVector(dir,size),amber,.621,fade*.43,'bolt')
     break
@@ -406,6 +426,54 @@ export class CombatFX{
  }
  fields(g){
   const t=g.clock
+  for(const b of g.projectiles){
+   const p=to3(b,barrelY)
+   if(b.type==='bladewave'){
+    p.x-=Math.cos(b.a)*.85;p.z-=Math.sin(b.a)*.85
+    this.mesh('crescent120','slash',p,cyan,.93,1.43).rotation.y=-b.a
+    this.mesh('slashCore120','energy',p,ice,1,1.4).rotation.y=-b.a
+    this.glow(p,cyan,2,.52)
+   }else{
+    p.y+=Math.sin(Math.min(1,b.age*2)*pi)*.85
+    const tail=p.clone().sub(new T.Vector3(Math.cos(b.a)*.5,0,Math.sin(b.a)*.5))
+    this.beam(tail,p,ice,.11,1,'bolt')
+    this.glow(tail,0xff652a,1.9)
+    for(const [i,q] of b.trail.entries()){
+     const r=to3(q,p.y)
+     this.glow(r,amber,.65,.8-i*.075)
+     if(i%3===0)this.puff(r,.12+i*.025,.5-i*.045,0x665651,i)
+    }
+   }
+  }
+  for(const b of [g.terminal,g.fieldShop,...g.groundWeapons]){
+   if(!b||b.done)continue
+   const gun=b.type==='firearm',color=gun?amber:b===g.terminal?cyan:emerald
+   this.mesh('cube','solid',to3(b,.17),0x233343,1,1.45,.34,1.05)
+   this.ring(to3(b,.37),color,.91,.9,'energy','hex').rotation.z=t
+   if(!gun){
+    this.mesh('cube','solid',to3(b,.68),0x182734,1,.84,.91,.55)
+    this.mesh('panel','energy',to3(b,1.23),color,.94,1.1,.72,.11).rotation.x=-.55
+    this.mesh('beacon','energy',to3(b,1.9+.08*Math.sin(t*4)),color,.95,.15).rotation.y=t
+   }
+   this.glow(to3(b,.72),color,2.7,.56)
+   if(b.started)for(let i=0;i<30*b.progress/10;i++){
+    const a=i*tau/30
+    this.mesh('ball','energy',to3(b,.23).add(new T.Vector3(Math.sin(a)*1.42,0,-Math.cos(a)*1.42)),cyan,1,.085)
+   }
+  }
+  if(g.hvt?.hp){
+   const p=to3(g.hvt,2.31)
+   this.ring(p,0xffde39,.53,1)
+   this.beam(p,to3(g.hvt,5.4),amber,.069,.8)
+   this.glow(p,0xffcd25,2.4)
+   this.ring(to3(g.hvt,.12),amber,1,.95)
+  }
+  if(g.cashOut){
+   const p=to3(g.cashOut,.12)
+   this.ring(p,emerald,96/M,1)
+   this.ring(p,emerald,3*(1-t%1),t%1)
+   this.mesh('column','energy',p,emerald,.13,3,1.8,3)
+  }
   for(const o of g.orbs){
    const phase=(o.t*1.45)%1,p=to3(o,.54+.13*Math.sin(t*7))
    this.mesh('orb','energy',p,0xffdf54,1,.19,.29,.19).rotation.y=t*4
@@ -469,7 +537,9 @@ export class CombatFX{
   this.camera=camera;this.flashScale=g.save.reduce?.25:1
   for(const pool of Object.values(this.pool))pool.used=0
   for(const l of this.lights)l.intensity=0
-  this.lightCount=0;this.beacons[1].intensity=g.ex.gate?6:0
+  this.lightCount=0
+  if(g.arena)for(const light of this.beacons)light.intensity=0
+  else this.beacons[1].intensity=g.ex.gate?6:0
   const t=g.clock,w=profile(g.gun)
   this.fields(g)
   if(g.heal){
@@ -500,13 +570,13 @@ export class CombatFX{
    const shot=profile(b.id),belt=b.id==='m249'
    const tip=to3(b,barrelY),length=Math.min((b.start-b.left)/M,shot.rings?9:shot.pellets>1?.948:belt?4.2:1.83)
    const tail=tip.clone().sub(vec.set(b.dx,0,b.dy).multiplyScalar(length))
-   const color=b.deadeye?0xffba44:b.ambush?0xac63ff:shot.bolt
+   const color=b.masteryColor??(b.deadeye?0xffba44:b.ambush?0xac63ff:shot.bolt)
    if(g.bulletTime||b.deadeye){
     this.beam(tail,tip,0x9854ff,.19,.27)
     this.glow(tip,color,1.1)
    }
    this.beam(tail,tip,color,belt?.15:.095,belt?.49:.27,'bolt')
-   this.beam(tail,tip,shot.rings?ice:0xfff4c4,.037,1,'bolt')
+   this.beam(tail,tip,b.masteryColor??(shot.rings?ice:0xfff4c4),.037,1,'bolt')
    this.glow(tip,color,belt?1.08:.589)
   }
   for(const f of g.fx)this.event(f)
@@ -516,7 +586,7 @@ export class CombatFX{
    v.x+=Math.cos(phase)*r*(i%3)*.328;v.z+=Math.sin(phase)*r*(i%3)*.328
    this.puff(v,r*(.379+.084*Math.cos(i+t)),Math.min(1,b.t)*.689,0x9ea6a3,phase)
   }
-  for(let i=0;i<12;i++){
+  if(!g.arena)for(let i=0;i<12;i++){
    const k=(i/12+t*.42)%1,p=to3(g.map.exits[0],.39+4.9*k)
    p.x+=2.38+k*(.93+.363*Math.sin(i+t));p.z+=Math.cos(i+t)*k*.586
    this.puff(p,.125+k*.814,.61*(1-k),0x34e686,k)

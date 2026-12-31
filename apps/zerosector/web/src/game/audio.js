@@ -16,6 +16,9 @@ export class AudioDesk{
   this.save=save;this.samples={}
   this.intensity=0;this.heat=0;this.step=0
  }
+ powerUp(){
+  for(const [i,f] of [620,930,1240].entries())this.tone(f,.17,.09,f*1.15,i*.07)
+ }
  setIntensity(level){this.intensity=level}
  get silent(){return this.save.muted||globalThis.document?.hidden}
  start(){
@@ -241,6 +244,10 @@ export class AudioDesk{
   for(let i=0;i<n;i++)this.tone(start*(1+i*.25),.17,.075,start*(1.15+i*.25),i*.055)
  }
  heart(){this.tone(95,.26,.42,42);this.tone(74,.21,.29,39,.2)}
+ tick(progress=0){
+  const pitch=740+progress*1240
+  this.tone(pitch,.044,.075+progress*.04,pitch*.54)
+ }
  gold(){[82.41,329.63,493.88,659.25,987.77].forEach((f,i)=>this.tone(f,1.7,.32/(i+1),f,i*.075))}
  alarm(){this.tone(480,.47,.16,930);this.tone(930,.27,.13,480,.45)}
 }

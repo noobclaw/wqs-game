@@ -32,6 +32,7 @@ export function travel(g,b,step){
  }
  if(!hit)return b.left>0
  g.effect('impact',b,.43,{a:b.a,id,hard:target?.team===undefined})
+ const perks=source===g.p&&g.augments
  if(target?.team!==undefined){
   const me=source===g.p
   // All pellets carry their firing-time bonuses, even after a swap or expiry.
@@ -49,7 +50,8 @@ export function travel(g,b,step){
    b.kills=(b.kills??0)+1
    if(b.kills>=2&&target.type!=='boss')g.banner('一穿多杀','COLLATERAL')
   }
-  if(w.pierceThrough){
+  if(perks?.explosive)g.splash(b,76,Math.round(raw*.3*perks.explosive))
+  if(w.pierceThrough&&!perks?.ricochet){
    b.hitSet??=new Set()
    b.hitSet.add(target)
    // Resume at the exact entry point, spending only the unused part of this frame.
@@ -62,6 +64,22 @@ export function travel(g,b,step){
   if(target){
    target.hp=w.pierceThrough?0:target.hp-Math.round(w.damage)
    if(target.hp<=0)g.explode(target,source)
+  }
+  if(perks?.explosive)g.splash(b,76,Math.round(w.damage*.3*perks.explosive))
+ }
+ if(perks?.ricochet&&(!target||target.team!==undefined)&&(b.bounces||0)<perks.ricochet){
+  b.hitSet??=new Set()
+  if(target)b.hitSet.add(target)
+  else{b.x-=dx*.1;b.y-=dy*.1}
+  const next=g.nearest(b,260,b.hitSet)
+  if(next){
+   b.bounces=(b.bounces||0)+1
+   b.a=Math.atan2(next.y-b.y,next.x-b.x)
+   b.dx=Math.cos(b.a);b.dy=Math.sin(b.a)
+   b.left=b.start=260
+   b.stats={...w,damage:w.damage*.8}
+   g.effect('ring',b,.17,{r:23,color:'#ffe891'})
+   return step<=d||travel(g,b,step-d)
   }
  }
  return false

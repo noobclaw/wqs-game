@@ -19,11 +19,11 @@ export function squad(map=maps.dam){
  return map.squad.map(({type,x,y,weapon:custom},i)=>{
   const [hp,armor,weapon]=stats[type]
   const upgraded=map.stage>=6&&!custom&&(type==='elite'||type==='rival')?advanced[next++%advanced.length]:null
-  return {x,y,type,hp,max:hp,armor,maxArmor:armor,sprite:'enemy_'+type,weapon:custom??upgraded??(map.stage===1&&i===0?'m4':weapon),home:{x,y},team:type==='rival'?2:1,level:type==='boss'?3:2,a:Math.PI,cd:(i===0?.55:1)*(1-.16*diff),diff,burst:0,think:0,focus:0,index:i,way:0,scavenged:[]}
+  return {x,y,type,hp,max:hp,armor,maxArmor:armor,sprite:'enemy_'+type,weapon:custom??upgraded??(type==='guard'&&map.stage===1&&i===0?'m4':weapon),home:{x,y},team:type==='rival'?2:1,level:type==='boss'?3:2,a:Math.PI,cd:(i===0?.55:1)*(1-.16*diff),diff,burst:0,think:0,focus:0,index:i,way:0,scavenged:[]}
  })
 }
 // Cache the navigation mesh per raid. A blocked patrol can route around compound walls.
-function route(map,u,t){
+function route(map,u,t,reachable=false){
  const index=o=>Math.floor(o.y/32)*80+Math.floor(o.x/32)
  const point=i=>({x:(i%80)*32+16,y:Math.floor(i/80)*32+16})
  if(!map.nav)map.nav=Array.from({length:4800},(_,i)=>{const p=point(i);return !blocked(map,p.x,p.y,18)})
@@ -33,12 +33,46 @@ function route(map,u,t){
  for(let k=0;k<q.length;k++){
   const i=q[k]
   if(dist(point(i),t)<dist(point(best),t))best=i
-  if(i===goal)break
+  if(!reachable&&i===goal)break
   for(const j of [i+1,i-1,i+80,i-80])if(map.nav[j]&&prev[j]<0){prev[j]=i;q.push(j)}
  }
+ if(reachable)return q.slice(1).map(point)
  const path=[]
  for(let i=best;i!==start;i=prev[i])path.push(point(i))
  return path
+}
+export function deploymentCells(map){
+ return map.deploymentCells??=route(map,map.spawn,map.spawn,true)
+}
+// Sample connected navigation cells so waves can chase the player across bridges.
+export function spawnPoints(map,origin,count,minimum,valid=()=>true){
+ // A player can stand in a narrow gap with no adjacent 32px node.
+ const cells=origin===map.exits[0]?route(map,origin,origin,true):deploymentCells(map)
+ const candidates=cells.filter(p=>dist(p,origin)>=minimum&&valid(p))
+ const nearby=candidates.filter(p=>dist(p,origin)<minimum+340)
+ const points=[]
+ while(points.length<count){
+  const pool=nearby.length?nearby:candidates
+  if(!pool.length)throw new Error('No reachable spawn in '+map.id)
+  const [p]=pool.splice(Math.floor(Math.random()*pool.length),1)
+  if(points.every(q=>dist(p,q)>=70))points.push(p)
+ }
+ return points
+}
+function escape(g,u,dt){
+ const exit=g.map.exits[0]
+ if(dist(u,exit)<70){
+  u.escaped=true;u.hp=0
+  g.notice('黄金运输官已登机逃离','Golden courier escaped via A')
+  return
+ }
+ u.path??=route(g.map,u,exit)
+ while(u.path.length&&dist(u,u.path.at(-1))<5)u.path.pop()
+ const next=u.path.at(-1)||exit
+ u.a=angle(u,next)
+ const step=Math.min(dist(u,next),dt*174)
+ u.stride=(u.stride||0)+step*.08
+ slide(g.map,u,Math.cos(u.a)*step,Math.sin(u.a)*step)
 }
 export function alert(g,p,range){
  for(const u of g.enemies)if(!u.isDummy&&u.hp&&u!==p&&dist(p,u)<range&&u.team!==p.team){
@@ -54,6 +88,7 @@ export function patrol(u,map=maps.dam){
 }
 function overload(g,u,t){
  u.phase2=true
+ if(g.arena)u.bossShield=3.2
  u.armor=Math.min(u.maxArmor+120,u.armor+120)
  g.effect('overload',u,.9)
  g.notice('⚠ ZERO PRIME 进入二阶段过载 · 召唤精锐增援！','⚠ ZERO PRIME · Phase II overload · Elite escorts inbound!')
@@ -69,7 +104,7 @@ function overload(g,u,t){
 // Freeze the bearing so a sidestep can dodge the shot. Cover cancels the lock.
 export function bossAction(g,u,dt){
  const type=g.bossArchetype,t=u.target
- if(g.clock<6||!t?.hp||t===g.p&&g.cloak||!clear(g,u,t)){
+ if(!g.arena&&g.clock<6||!t?.hp||t===g.p&&g.cloak||!clear(g,u,t)){
   u.sniperLock=0
   return false
  }
@@ -121,6 +156,7 @@ export function think(g,u,dt,elapsed=dt){
   if(u.stun<1e-9)u.stun=0
   return
  }
+ if(u.hvt)return escape(g,u,dt)
  const pace=1-.16*u.diff
  const sniper=u.weapon==='sr'||u.weapon==='awm',pump=u.weapon==='m870'||u.weapon==='saiga',autoShotgun=u.weapon==='aa12'
  const rival=u.type==='rival',boss=u.type==='boss'
@@ -145,13 +181,16 @@ export function think(g,u,dt,elapsed=dt){
   if(u.target){
    const a=angle(u,u.target)+(u.index%2?1:-1)*Math.sign(Math.sin(g.clock*1.4))*(min>265?.42:1.6)
    goal={x:u.x+Math.cos(a)*92,y:u.y+Math.sin(a)*92}
-  }else if(u.focus>0)goal=u.heard
+  }else if(g.arena)goal=g.cloak?u.home:g.p
+  else if(u.reinforce&&dist(u,g.terminal)>50)goal=g.terminal
+  else if(u.focus>0)goal=u.heard
   else if(rival){
    const z=g.map.rivalZone
    const crates=g.map.boxes.filter(b=>!b.opened&&b.type!=='starter'&&b.type!=='corpse'&&
     (!z||b.x>z.x&&b.x<z.x+z.w&&b.y>z.y&&b.y<z.y+z.h))
    goal=crates.sort((a,b)=>dist(u,a)-dist(u,b))[0]||patrol(u,g.map)
    if(dist(u,goal)<50&&goal.g){
+    if(g.mode==='knife'&&goal.type==='weapon')g.dropWeapon(goal)
     goal.opened=true;u.scavenged.push(...goal.g.list.splice(0,2))
    }
   }else{
@@ -180,7 +219,7 @@ export function think(g,u,dt,elapsed=dt){
  while(u.path.length&&dist(u,u.path.at(-1))<6)u.path.pop()
  const goal=u.path.at(-1)||u.goal
  if(goal&&dist(u,goal)>4){
-  const a=angle(u,goal),speed=dt*(t?42:rival?102+32*u.diff:u.focus>0?94:52)
+  const a=angle(u,goal),speed=dt*(t?42:rival?102+32*u.diff:g.arena||u.reinforce?112:u.focus>0?94:52)
   if(!t)u.a=a
   u.stride=(u.stride||0)+speed*.08
   if((u.nextStep||0)<=g.clock&&dist(g.p,u)<360&&!clear(g,g.p,u)){
